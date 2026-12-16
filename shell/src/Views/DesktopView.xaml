@@ -1,0 +1,28 @@
+<UserControl x:Class="W12Shell.Views.DesktopView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="340" />
+        </Grid.ColumnDefinitions>
+
+        <UniformGrid Rows="2" Columns="3" Margin="24">
+            <v:LiveTileView x:Name="CalendarTile" Margin="6" />
+            <v:LiveTileView x:Name="MailTile" Margin="6" />
+            <v:LiveTileView x:Name="WeatherTile" Margin="6" />
+            <v:LiveTileView x:Name="FilesTile" Margin="6" />
+            <v:LiveTileView x:Name="TasksTile" Margin="6" />
+            <v:LiveTileView x:Name="MusicTile" Margin="6" />
+        </UniformGrid>
+
+        <Border Grid.Column="1"
+                Background="{StaticResource SurfaceBrush}"
+                CornerRadius="{StaticResource CardRadius}"
+                Margin="12 24 24 24">
+            <TextBlock Text="Лента контекста"
+                       Foreground="{StaticResource AccentBrush}"
+                       Margin="16" />
+        </Border>
+    </Grid>
+</UserControl>
