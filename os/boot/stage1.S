@@ -32,7 +32,10 @@ _stage1:
 
     ljmp $0, $0x8000
 
-.fail:
+    .fail:
+    mov $'1', %al
+    mov $0x3F8, %dx
+    out %al, %dx
     movb $'!', %al
     mov $0x0E, %ah
     mov $0x07, %bh

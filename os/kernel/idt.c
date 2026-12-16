@@ -5,6 +5,7 @@
 
 #define IDT_ENTRIES 256
 
+#ifdef __x86_64__
 typedef struct {
     uint16_t offset_low;
     uint16_t selector;
@@ -20,10 +21,27 @@ typedef struct {
     uint64_t base;
 } idt_ptr_t;
 
+#else
+typedef struct {
+    uint16_t offset_low;
+    uint16_t selector;
+    uint8_t zero;
+    uint8_t type_attr;
+    uint16_t offset_high;
+} idt_entry_t;
+
+typedef struct {
+    uint16_t limit;
+    uint32_t base;
+} __attribute__((packed)) idt_ptr_t;
+
+#endif
+
 static idt_entry_t idt[IDT_ENTRIES];
 static irq_handler_t handlers[IDT_ENTRIES];
 
-static void set_gate(uint8_t vector, uint64_t handler)
+#ifdef __x86_64__
+static void set_gate(uint8_t vector, uintptr_t handler)
 {
     idt[vector].offset_low = (uint16_t)(handler & 0xFFFF);
     idt[vector].offset_mid = (uint16_t)((handler >> 16) & 0xFFFF);
@@ -33,6 +51,16 @@ static void set_gate(uint8_t vector, uint64_t handler)
     idt[vector].type_attr = 0x8E;
     idt[vector].zero = 0;
 }
+#else
+static void set_gate(uint8_t vector, uintptr_t handler)
+{
+    idt[vector].offset_low = (uint16_t)(handler & 0xFFFF);
+    idt[vector].offset_high = (uint16_t)((handler >> 16) & 0xFFFF);
+    idt[vector].selector = 0x08;
+    idt[vector].zero = 0;
+    idt[vector].type_attr = 0x8E;
+}
+#endif
 
 static const char *exception_name(uint8_t vector)
 {
@@ -48,7 +76,7 @@ static const char *exception_name(uint8_t vector)
     return names[vector];
 }
 
-void isr_handler(uint64_t vector)
+void isr_handler(uintptr_t vector)
 {
     if (vector < 32) {
         vga_write_line(exception_name((uint8_t)vector));
@@ -69,9 +97,13 @@ void irq_install(uint8_t vector, irq_handler_t handler)
 
 void idt_init(void)
 {
+#ifdef __x86_64__
     extern const uint64_t isr_stubs[IDT_ENTRIES];
+#else
+    extern const uintptr_t isr_stubs[IDT_ENTRIES];
+#endif
     for (int i = 0; i < IDT_ENTRIES; i++)
-        set_gate((uint8_t)i, isr_stubs[i]);
+        set_gate((uint8_t)i, (uintptr_t)isr_stubs[i]);
 
     io_outb(0x20, 0x11);
     io_outb(0xA0, 0x11);

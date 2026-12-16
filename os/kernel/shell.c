@@ -13,13 +13,13 @@ static char line[LINE_MAX];
 static void prompt(void)
 {
     vga_set_color(VGA_LIGHT_CYAN, VGA_BLACK);
-    vga_write("* w12 > ");
+    vga_write("* gomios > ");
     vga_set_color(VGA_WHITE, VGA_BLACK);
 }
 
 static void about(void)
 {
-    vga_write_line("W12 -- 'the OS that stays out of your way'");
+    vga_write_line("Gomios -- 'the OS that stays out of your way'");
     vga_write_line("C + C++ + Rust + asm. Educational core, not a Microsoft product.");
 }
 
@@ -31,7 +31,7 @@ static void meminfo(void)
 static void uptime(void)
 {
     vga_write("uptime: ");
-    vga_write_dec((int64_t)(pit_ticks() / 1000));
+    vga_write_dec((int64_t)pit_seconds());
     vga_write_line(" s");
 }
 
@@ -60,7 +60,7 @@ static void dispatch(char *input)
         return;
 
     if (streq(argv[0], "help")) {
-        vga_write_line("commands: help about clear echo uptime meminfo calc edit remind");
+        vga_write_line("commands: help about clear echo uptime meminfo ls cat calc edit remind");
     } else if (streq(argv[0], "about")) {
         about();
     } else if (streq(argv[0], "clear")) {
@@ -75,6 +75,10 @@ static void dispatch(char *input)
         uptime();
     } else if (streq(argv[0], "meminfo")) {
         meminfo();
+    } else if (streq(argv[0], "ls")) {
+        apps_ls();
+    } else if (streq(argv[0], "cat") && argc == 2) {
+        apps_cat(argv[1]);
     } else if (streq(argv[0], "calc") && argc == 4) {
         apps_calc(argv[1], argv[2][0], argv[3]);
     } else if (streq(argv[0], "edit")) {

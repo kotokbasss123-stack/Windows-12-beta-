@@ -47,6 +47,10 @@ _stage2:
 
     lgdt gdt_desc
 
+    mov $'2', %al
+    mov $0x3F8, %dx
+    out %al, %dx
+
     mov %cr4, %eax
     or $0x20, %eax
     mov %eax, %cr4
@@ -76,6 +80,9 @@ _stage2:
 
     .code64
 long_mode:
+    mov $'L', %al
+    mov $0x3F8, %dx
+    out %al, %dx
     xor %ax, %ax
     mov %ax, %ds
     mov %ax, %es

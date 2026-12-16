@@ -4,3 +4,4 @@
 
 void pit_init(void);
 uint64_t pit_ticks(void);
+uint64_t pit_seconds(void);

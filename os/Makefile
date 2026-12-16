@@ -5,39 +5,64 @@ CXX := g++
 CARGO := cargo
 
 BUILD := build
-CFLAGS := -m64 -ffreestanding -fno-stack-protector -fno-pic -fno-pie \
-          -mno-red-zone -mno-mmx -mno-sse -mno-sse2 -mcmodel=small \
-          -Wall -Wextra -O2
-CXXFLAGS := -m64 -ffreestanding -fno-stack-protector -fno-pic -fno-pie \
-            -mno-red-zone -mno-mmx -mno-sse -mno-sse2 -mcmodel=small \
-            -fno-exceptions -fno-rtti -Wall -Wextra -O2
 
-C_SRCS := kernel/main.c kernel/vga.c kernel/idt.c kernel/keyboard.c \
-          kernel/pit.c kernel/shell.c kernel/apps.c
-CXX_SRCS := kernel/cpp/remind.cpp
-S_SRCS := kernel/entry.S kernel/isr.S
+COMMON := -ffreestanding -fno-stack-protector -fno-pic -fno-pie -O2 -Wall -Wextra
+CFLAGS64 := -m64 $(COMMON) -mno-red-zone -mno-mmx -mno-sse -mno-sse2 -mcmodel=small
+CFLAGS32 := -m32 -march=i686 -mno-80387 -mno-mmx -mno-sse $(COMMON)
+CXXFLAGS := -fno-exceptions -fno-rtti
 
-C_OBJS := $(patsubst %.c,$(BUILD)/%.o,$(C_SRCS))
-CXX_OBJS := $(patsubst %.cpp,$(BUILD)/%.o,$(CXX_SRCS))
-S_OBJS := $(patsubst %.S,$(BUILD)/%.o,$(S_SRCS))
+FULL64_C := main vga idt keyboard pit shell apps serial mem lib ata fat16
+LIGHT_C := main vga idt keyboard pit shell apps serial mem lib
 
-all: w12.img
+F64_COBJS := $(addprefix $(BUILD)/f64/kernel/,$(addsuffix .o,$(FULL64_C)))
+F64_SOBJS := $(BUILD)/f64/kernel/entry.o $(BUILD)/f64/kernel/isr.o
+F64_XOBJS := $(BUILD)/f64/kernel/cpp/remind.o
 
-$(BUILD)/kernel/entry.o: kernel/entry.S
+L64_COBJS := $(addprefix $(BUILD)/l64/kernel/,$(addsuffix .o,$(LIGHT_C)))
+L64_SOBJS := $(BUILD)/l64/kernel/entry.o $(BUILD)/l64/kernel/isr.o
+
+L32_COBJS := $(addprefix $(BUILD)/l32/kernel/,$(addsuffix .o,$(LIGHT_C)))
+L32_SOBJS := $(BUILD)/l32/kernel/entry32.o $(BUILD)/l32/kernel/isr32.o
+
+all: gomios.img gomios-light64.img gomios-light32.img
+
+# --- 64-bit objects ---
+
+$(F64_COBJS): $(BUILD)/f64/kernel/%.o: kernel/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS64) -c $< -o $@
+
+$(F64_XOBJS): $(BUILD)/f64/kernel/cpp/%.o: kernel/cpp/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(CFLAGS64) -Ikernel -c $< -o $@
+
+$(F64_SOBJS) $(L64_SOBJS): $(BUILD)/f64/kernel/%.o: kernel/%.S
 	@mkdir -p $(dir $@)
 	$(AS) --64 -o $@ $<
 
-$(BUILD)/kernel/isr.o: kernel/isr.S
+$(L64_COBJS): $(BUILD)/l64/kernel/%.o: kernel/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS64) -DW12_LIGHT -c $< -o $@
+
+$(BUILD)/l64/kernel/entry.o: kernel/entry.S
 	@mkdir -p $(dir $@)
 	$(AS) --64 -o $@ $<
 
-$(BUILD)/kernel/cpp/%.o: kernel/cpp/%.cpp
+$(BUILD)/l64/kernel/isr.o: kernel/isr.S
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) -Ikernel -c $< -o $@
+	$(AS) --64 -o $@ $<
 
-$(BUILD)/kernel/%.o: kernel/%.c
+# --- 32-bit objects ---
+
+$(L32_COBJS): $(BUILD)/l32/kernel/%.o: kernel/%.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS32) -DW12_LIGHT -c $< -o $@
+
+$(L32_SOBJS): $(BUILD)/l32/kernel/%.o: kernel/%.S
+	@mkdir -p $(dir $@)
+	$(AS) --32 -o $@ $<
+
+# --- boot stages ---
 
 $(BUILD)/stage1.bin: boot/stage1.S
 	@mkdir -p $(BUILD)
@@ -51,20 +76,77 @@ $(BUILD)/stage2.bin: boot/stage2.S
 	$(LD) -m elf_i386 -Ttext=0x8000 -e _stage2 --oformat binary \
 	      -o $@ $(BUILD)/stage2.o
 
-$(BUILD)/kernel.elf: $(C_OBJS) $(CXX_OBJS) $(S_OBJS) kernel/kernel.ld
-	$(LD) -n -T kernel/kernel.ld -o $@ $(C_OBJS) $(CXX_OBJS) $(S_OBJS)
+$(BUILD)/stage2_32.bin: boot/stage2_32.S
+	@mkdir -p $(BUILD)
+	$(AS) --32 -o $(BUILD)/stage2_32.o $<
+	$(LD) -m elf_i386 -Ttext=0x8000 -e _stage2 --oformat binary \
+	      -o $@ $(BUILD)/stage2_32.o
 
-$(BUILD)/kernel.bin: $(BUILD)/kernel.elf
+# --- kernels ---
+
+$(BUILD)/kernel64.elf: $(F64_COBJS) $(F64_XOBJS) $(F64_SOBJS) kernel/kernel.ld
+	$(CXX) -m64 -nostdlib -no-pie -Wl,-n,-T,kernel/kernel.ld -o $@ $(F64_COBJS) $(F64_XOBJS) $(F64_SOBJS) -lgcc
+
+$(BUILD)/kernel-l64.elf: $(L64_COBJS) $(L64_SOBJS) kernel/kernel.ld
+	$(CC) -m64 -nostdlib -no-pie -Wl,-n,-T,kernel/kernel.ld -o $@ $(L64_COBJS) $(L64_SOBJS) -lgcc
+
+$(BUILD)/kernel-l32.elf: $(L32_COBJS) $(L32_SOBJS) kernel/kernel32.ld
+	$(CC) -m32 -nostdlib -no-pie -Wl,-n,-T,kernel/kernel32.ld -o $@ $(L32_COBJS) $(L32_SOBJS)
+
+$(BUILD)/kernel64.bin: $(BUILD)/kernel64.elf
 	objcopy -O binary $< $@
 
-w12.img: $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/kernel.bin
-	$(CARGO) run --quiet --manifest-path tools/mkimg/Cargo.toml -- \
-	    $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/kernel.bin $@
+$(BUILD)/kernel-l64.bin: $(BUILD)/kernel-l64.elf
+	objcopy -O binary $< $@
 
-run: w12.img
-	qemu-system-x86_64 -drive format=raw,file=w12.img
+$(BUILD)/kernel-l32.bin: $(BUILD)/kernel-l32.elf
+	objcopy -O binary $< $@
+
+# --- images ---
+
+gomios.img: $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/kernel64.bin
+	$(CARGO) run --quiet --manifest-path tools/mkimg/Cargo.toml -- \
+	    $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/kernel64.bin $@
+
+gomios-light64.img: $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/kernel-l64.bin
+	$(CARGO) run --quiet --manifest-path tools/mkimg/Cargo.toml -- \
+	    $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/kernel-l64.bin $@
+
+gomios-light32.img: $(BUILD)/stage1.bin $(BUILD)/stage2_32.bin $(BUILD)/kernel-l32.bin
+	$(CARGO) run --quiet --manifest-path tools/mkimg/Cargo.toml -- \
+	    $(BUILD)/stage1.bin $(BUILD)/stage2_32.bin $(BUILD)/kernel-l32.bin $@
+
+$(BUILD)/gomiosdata.img:
+	$(CARGO) run --quiet --manifest-path tools/mkimg/Cargo.toml --bin mkdata -- \
+	    $@ "README.TXT" "W12 data disk. FAT16 works." \
+	    "NOTES.TXT" "the OS that stays out of your way"
+
+# --- run / test ---
+
+run: gomios.img $(BUILD)/gomiosdata.img
+	qemu-system-x86_64 -drive format=raw,file=gomios.img \
+	    -drive format=raw,file=$(BUILD)/gomiosdata.img
+
+runheadless: gomios.img $(BUILD)/gomiosdata.img
+	qemu-system-x86_64 -drive format=raw,file=gomios.img \
+	    -drive format=raw,file=$(BUILD)/gomiosdata.img \
+	    -display none -serial stdio
+
+runlight64: gomios-light64.img
+	qemu-system-x86_64 -drive format=raw,file=gomios-light64.img \
+	    -display none -serial stdio
+
+runlight32: gomios-light32.img
+	qemu-system-i386 -drive format=raw,file=gomios-light32.img \
+	    -display none -serial stdio
+
+test:
+	@mkdir -p $(BUILD)
+	$(CC) -Ikernel -fno-builtin -ffreestanding -Wall -Wextra -O2 -o $(BUILD)/test_all \
+	    tests/test_all.c kernel/mem.c kernel/lib.c kernel/fat16.c
+	$(BUILD)/test_all
 
 clean:
-	rm -rf $(BUILD) w12.img
+	rm -rf $(BUILD) gomios.img gomios-light64.img gomios-light32.img
 
-.PHONY: all run clean
+.PHONY: all run runheadless runlight64 runlight32 test clean

@@ -21,6 +21,25 @@ void pit_init(void)
     irq_install(32, pit_irq);
 }
 
+static uint64_t div64u(uint64_t n, uint32_t d)
+{
+    uint64_t q = 0;
+    uint64_t r = 0;
+    for (int i = 63; i >= 0; i--) {
+        r = (r << 1) | ((n >> i) & 1);
+        if (r >= d) {
+            r -= d;
+            q |= (uint64_t)1 << i;
+        }
+    }
+    return q;
+}
+
+uint64_t pit_seconds(void)
+{
+    return div64u(ticks, 1000);
+}
+
 uint64_t pit_ticks(void)
 {
     return ticks;

@@ -4,6 +4,7 @@
 
 #include "idt.h"
 #include "io.h"
+#include "serial.h"
 
 #define RING_SIZE 128
 
@@ -67,9 +68,13 @@ void keyboard_init(void)
 
 int keyboard_getchar(void)
 {
+    int c = serial_getchar();
+    if (c >= 0)
+        return c;
+
     if (tail == head)
         return -1;
-    char c = ring[tail];
+    char ch = ring[tail];
     tail = (tail + 1) % RING_SIZE;
-    return c;
+    return ch;
 }

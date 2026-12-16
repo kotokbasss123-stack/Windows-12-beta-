@@ -1,8 +1,17 @@
 #include "vga.h"
 
+#include "serial.h"
+
 static size_t row = 0;
 static size_t col = 0;
 static uint8_t attr = (VGA_BLACK << 4) | VGA_LIGHT_CYAN;
+static int serial_on = 0;
+
+void vga_enable_serial(void)
+{
+    serial_init();
+    serial_on = 1;
+}
 
 static void scroll(void)
 {
@@ -45,6 +54,8 @@ void vga_putc(char c)
         VGA_MEMORY[row * VGA_COLS + col] = ((uint16_t)attr << 8) | (uint8_t)c;
         col++;
     }
+    if (serial_on && c != '\r')
+        serial_putc(c);
     if (col >= VGA_COLS) {
         col = 0;
         row++;

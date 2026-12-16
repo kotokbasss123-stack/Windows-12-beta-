@@ -4,6 +4,9 @@
 #include "util.h"
 #include "vga.h"
 #include "remind.h"
+#ifndef W12_LIGHT
+#include "fat16.h"
+#endif
 
 static long parse_long(const char *s)
 {
@@ -88,6 +91,18 @@ void apps_edit(void)
     vga_write_line("---");
 }
 
+#ifdef W12_LIGHT
+void apps_remind(const char *text)
+{
+    (void)text;
+    vga_write_line("unavailable in light edition");
+}
+
+void apps_remind_list(void)
+{
+    vga_write_line("unavailable in light edition");
+}
+#else
 void apps_remind(const char *text)
 {
     reminders_add(text);
@@ -97,3 +112,41 @@ void apps_remind_list(void)
 {
     reminders_list();
 }
+#endif
+
+#ifdef W12_LIGHT
+void apps_ls(void)
+{
+    vga_write_line("unavailable in light edition");
+}
+
+void apps_cat(const char *name)
+{
+    (void)name;
+    vga_write_line("unavailable in light edition");
+}
+#else
+void apps_ls(void)
+{
+    static char names[16][13];
+    int n = fat16_list(names, 16);
+    if (n <= 0) {
+        vga_write_line("data disk not ready or empty");
+        return;
+    }
+    for (int i = 0; i < n; i++)
+        vga_write_line(names[i]);
+}
+
+void apps_cat(const char *name)
+{
+    static char buf[4096];
+    int n = fat16_read(name, buf, sizeof(buf));
+    if (n < 0) {
+        vga_write("no such file: ");
+        vga_write_line(name);
+        return;
+    }
+    vga_write_line(buf);
+}
+#endif
