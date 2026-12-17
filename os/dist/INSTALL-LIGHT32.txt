@@ -1,4 +1,4 @@
-Gomios OS Light 32 (0.4-early-access)
+Gomios OS Light 32 (0.5-early-access)
 
 Zapis: dd if=gomios-light32.img of=/dev/sdX bs=1M
 ili Rufus / balenaEtcher (DD mode), BIOS Legacy/CSM.
