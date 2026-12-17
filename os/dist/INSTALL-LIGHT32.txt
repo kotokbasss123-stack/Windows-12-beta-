@@ -1,0 +1,7 @@
+Gomios OS Light 32 (0.4-early-access)
+
+Zapis: dd if=gomios-light32.img of=/dev/sdX bs=1M
+ili Rufus / balenaEtcher (DD mode), BIOS Legacy/CSM.
+
+Minimum: 32-bit x86 CPU, 128 MB RAM, PS/2 keyboard.
+First boot asks for a promo code (gift card).

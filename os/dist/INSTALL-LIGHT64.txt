@@ -1,0 +1,7 @@
+Gomios OS Light 64 (0.4-early-access)
+
+Zapis: dd if=gomios-light64.img of=/dev/sdX bs=1M
+ili Rufus / balenaEtcher (DD mode), BIOS Legacy/CSM.
+
+Minimum: 64-bit x86 CPU, 512 MB RAM, PS/2 keyboard.
+First boot asks for a promo code (gift card).

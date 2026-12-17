@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gomios OS — система, которая не мешает</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg">
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <div class="blob b3"></div>
+  <div class="stars"></div>
+</div>
+
+<nav class="nav reveal">
+  <div class="logo">Gomios<span>OS</span></div>
+  <div class="nav-links">
+    <a href="#versions">Версии</a>
+    <a href="#about">О системе</a>
+    <a class="btn btn-ghost" href="https://github.com/kotokbasss123-stack/Windows-12-beta-" target="_blank" rel="noopener">GitHub</a>
+    <button class="btn btn-primary" id="downloadBtn">Скачать</button>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="badge reveal">Ранний доступ · Early Access</div>
+  <h1 class="reveal">Операционная система,<br><span class="grad">которая не мешает</span></h1>
+  <p class="sub reveal">Gomios — учебная ОС на C, C++, Rust и ассемблере.<br>Свой код. Никакой рекламы. Она предугадывает, а не спрашивает.</p>
+  <div class="hero-actions reveal">
+    <button class="btn btn-primary btn-big" id="downloadBtn2">Скачать Gomios</button>
+    <a class="btn btn-ghost btn-big" href="https://github.com/kotokbasss123-stack/Windows-12-beta-" target="_blank" rel="noopener">Открыть на GitHub</a>
+  </div>
+  <div class="clock reveal" id="heroClock">00:00:00</div>
+</header>
+
+<section id="versions" class="section">
+  <h2 class="reveal">Четыре версии</h2>
+  <div class="cards">
+    <div class="card reveal">
+      <div class="card-head"><span class="dot d-blue"></span><h3>Light 32</h3></div>
+      <p>Упрощённая 32-битная сборка. Минимум анимаций и нагрузки — для старых машин.</p>
+      <ul class="reqs">
+        <li>CPU: 32-бит x86</li><li>RAM: от 128 МБ</li><li>Загрузка: Legacy/CSM</li><li>Образ: 40 КиБ</li>
+      </ul>
+      <a class="btn btn-card" href="https://raw.githubusercontent.com/kotokbasss123-stack/Windows-12-beta-/main/os/dist/gomios-light32.zip">Скачать ZIP</a>
+    </div>
+    <div class="card reveal">
+      <div class="card-head"><span class="dot d-green"></span><h3>Light 64</h3></div>
+      <p>То же самое в 64-битном режиме: монолитное ядро, минимальная нагрузка.</p>
+      <ul class="reqs">
+        <li>CPU: 64-бит x86</li><li>RAM: от 512 МБ</li><li>Загрузка: Legacy/CSM</li><li>Образ: 40 КиБ</li>
+      </ul>
+      <a class="btn btn-card" href="https://raw.githubusercontent.com/kotokbasss123-stack/Windows-12-beta-/main/os/dist/gomios-light64.zip">Скачать ZIP</a>
+    </div>
+    <div class="card reveal">
+      <div class="card-head"><span class="dot d-violet"></span><h3>Full 64</h3></div>
+      <p>Гибридное ядро: FS-сервер за IPC, диск ATA, FAT16, все «Стардаутные» приложения.</p>
+      <ul class="reqs">
+        <li>CPU: 64-бит x86</li><li>RAM: от 512 МБ</li><li>Диск: опционально</li><li>Образ: 40 КиБ</li>
+      </ul>
+      <a class="btn btn-card" href="https://raw.githubusercontent.com/kotokbasss123-stack/Windows-12-beta-/main/os/dist/gomios-full64.zip">Скачать ZIP</a>
+    </div>
+    <div class="card card-ultra reveal">
+      <div class="card-head"><span class="dot d-gold"></span><h3>Ultra 64</h3></div>
+      <p>Графическое ядро: экран 640x480, обои, большие часы, спящий режим, тёмно-прозрачные окна.</p>
+      <ul class="reqs">
+        <li>CPU: 64-бит (проверяется)</li><li>RAM: от 8 ГБ (проверяется)</li><li>Графика: QEMU/Bochs</li><li>Образ: 40 КиБ</li>
+      </ul>
+      <a class="btn btn-card btn-gold" href="https://raw.githubusercontent.com/kotokbasss123-stack/Windows-12-beta-/main/os/dist/gomios-ultra64.zip">Скачать ZIP</a>
+    </div>
+  </div>
+</section>
+
+<section id="about" class="section">
+  <h2 class="reveal">Внутри</h2>
+  <div class="grid">
+    <div class="tile reveal"><h4>Активация промокодом</h4><p>Первый запуск просит код с подарочной карты. Новый пользователь — новый код.</p></div>
+    <div class="tile reveal"><h4>Стардаутные</h4><p>Заметки, таблица, Navigator с помощником, BioStore, Montage — стандартный набор Gomios.</p></div>
+    <div class="tile reveal"><h4>BioStore</h4><p>Магазин приложений: Roblox и Roblox Studio доступны 64-битным версиям.</p></div>
+    <div class="tile reveal"><h4>Gomios Assistant</h4><p>Свой помощник, встроенный в систему и в браузер Navigator.</p></div>
+    <div class="tile reveal"><h4>Честные границы</h4><p>Учебное ядро раннего доступа. Драйверы Windows проприетарны — у нас свои.</p></div>
+    <div class="tile reveal"><h4>Флешка = ОС</h4><p>Записал образ на USB — загрузился как отдельная система. Windows не трогается.</p></div>
+  </div>
+</section>
+
+<footer class="footer reveal">
+  <p>Gomios OS · ранний доступ · <a href="https://github.com/kotokbasss123-stack/Windows-12-beta-" target="_blank" rel="noopener">GitHub</a></p>
+  <p class="small">Не является продуктом Microsoft. Учебный проект.</p>
+</footer>
+
+<div class="modal" id="modal" aria-hidden="true">
+  <div class="modal-backdrop" id="modalBackdrop"></div>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>Что скачать</h3>
+      <button class="close" id="modalClose">&times;</button>
+    </div>
+    <div class="dl-list" id="dlList">
+      <a class="dl-item" href="https://raw.githubusercontent.com/kotokbasss123-stack/Windows-12-beta-/main/os/dist/gomios-light32.zip" data-name="gomios-light32.zip">
+        <div><b>Light 32</b><span>32 бита · минимальная нагрузка</span><small>CPU 32-бит · RAM 128 МБ · Legacy/CSM</small></div>
+        <span class="dl-arrow">↓</span>
+      </a>
+      <a class="dl-item" href="https://raw.githubusercontent.com/kotokbasss123-stack/Windows-12-beta-/main/os/dist/gomios-light64.zip" data-name="gomios-light64.zip">
+        <div><b>Light 64</b><span>64 бита · монолитное ядро</span><small>CPU 64-бит · RAM 512 МБ · Legacy/CSM</small></div>
+        <span class="dl-arrow">↓</span>
+      </a>
+      <a class="dl-item" href="https://raw.githubusercontent.com/kotokbasss123-stack/Windows-12-beta-/main/os/dist/gomios-full64.zip" data-name="gomios-full64.zip">
+        <div><b>Full 64</b><span>гибридное ядро · диск и FAT16</span><small>CPU 64-бит · RAM 512 МБ · диск опционально</small></div>
+        <span class="dl-arrow">↓</span>
+      </a>
+      <a class="dl-item" href="https://raw.githubusercontent.com/kotokbasss123-stack/Windows-12-beta-/main/os/dist/gomios-ultra64.zip" data-name="gomios-ultra64.zip">
+        <div><b>Ultra 64</b><span>графическое ядро · часы · прозрачные окна</span><small>CPU 64-бит · RAM 8 ГБ · проверка при загрузке</small></div>
+        <span class="dl-arrow">↓</span>
+      </a>
+      <a class="dl-item" href="https://raw.githubusercontent.com/kotokbasss123-stack/Windows-12-beta-/main/os/dist/gomios-dual.zip" data-name="gomios-dual.zip">
+        <div><b>Dual USB</b><span>две системы на одной флешке: Gomios/Linux + Gomios</span><small>меню загрузки · Linux 6.12 для совместимости · собственное ядро Gomios</small></div>
+        <span class="dl-arrow">↓</span>
+      </a>
+    </div>
+    <p class="modal-note">Внутри каждого ZIP — образ .img и инструкция. Пишется на флешку через dd / Rufus / balenaEtcher. Первый запуск требует промокод.</p>
+  </div>
+</div>
+
+<div class="toast" id="toast">Загрузка началась</div>
+<script src="script.js"></script>
+</body>
+</html>
