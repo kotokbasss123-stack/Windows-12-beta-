@@ -1,9 +1,57 @@
-#include "idt.h"
 #include "keyboard.h"
 #include "mem.h"
 #include "pit.h"
 #include "shell.h"
 #include "vga.h"
+
+#ifdef W12_ULTRA
+#include "gfx.h"
+#include "rtc.h"
+#include "serial.h"
+
+void kmain(void)
+{
+    serial_init();
+
+    if (gfx_init() != 0) {
+        serial_write("gfx: framebuffer not available\n");
+        for (;;)
+            ;
+    }
+    serial_write("Gomios Ultra 64: graphics online\n");
+
+    int sleep_mode = 0;
+    int last_second = -1;
+
+    for (;;) {
+        int h, m, s;
+        rtc_read(&h, &m, &s);
+
+        if (s != last_second) {
+            last_second = s;
+            if (sleep_mode)
+                gfx_fill_rect(0, 0, 4096, 4096, 0, 0, 0);
+            else
+                gfx_wallpaper();
+            gfx_draw_clock(h, m, s);
+        }
+
+        int c = serial_getchar();
+        if (c == 'w') {
+            sleep_mode = 0;
+            serial_write("mode: wallpaper\n");
+        } else if (c == 's') {
+            sleep_mode = 1;
+            serial_write("mode: sleep (black + clock)\n");
+        } else if (c == 'h') {
+            serial_write("Gomios Ultra: w=wallpaper, s=sleep, h=help\n");
+        }
+    }
+}
+
+#else
+
+#include "idt.h"
 
 #ifdef W12_LIGHT
 static void disk_subsystem(void)
@@ -58,3 +106,4 @@ void kmain(void)
 
     shell_run();
 }
+#endif

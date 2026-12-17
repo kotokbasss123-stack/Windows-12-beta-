@@ -20,6 +20,12 @@ void serial_putc(char c)
     io_outb(0x3F8, (uint8_t)c);
 }
 
+void serial_write(const char *s)
+{
+    while (*s)
+        serial_putc(*s++);
+}
+
 int serial_getchar(void)
 {
     if (!(io_inb(0x3FD) & 0x01))

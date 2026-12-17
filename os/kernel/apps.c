@@ -5,7 +5,7 @@
 #include "vga.h"
 #include "remind.h"
 #ifndef W12_LIGHT
-#include "fat16.h"
+#include "srv_fs.h"
 #endif
 
 static long parse_long(const char *s)
@@ -129,7 +129,7 @@ void apps_cat(const char *name)
 void apps_ls(void)
 {
     static char names[16][13];
-    int n = fat16_list(names, 16);
+    int n = fs_client_list(names, 16);
     if (n <= 0) {
         vga_write_line("data disk not ready or empty");
         return;
@@ -141,7 +141,7 @@ void apps_ls(void)
 void apps_cat(const char *name)
 {
     static char buf[4096];
-    int n = fat16_read(name, buf, sizeof(buf));
+    int n = fs_client_read(name, buf, sizeof(buf));
     if (n < 0) {
         vga_write("no such file: ");
         vga_write_line(name);

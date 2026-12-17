@@ -11,8 +11,9 @@ CFLAGS64 := -m64 $(COMMON) -mno-red-zone -mno-mmx -mno-sse -mno-sse2 -mcmodel=sm
 CFLAGS32 := -m32 -march=i686 -mno-80387 -mno-mmx -mno-sse $(COMMON)
 CXXFLAGS := -fno-exceptions -fno-rtti
 
-FULL64_C := main vga idt keyboard pit shell apps serial mem lib ata fat16
+FULL64_C := main vga idt keyboard pit shell apps serial mem lib ata fat16 ipc srv_fs
 LIGHT_C := main vga idt keyboard pit shell apps serial mem lib
+ULTRA_C := main vga idt keyboard pit serial mem lib ata fat16 ipc srv_fs gfx rtc
 
 F64_COBJS := $(addprefix $(BUILD)/f64/kernel/,$(addsuffix .o,$(FULL64_C)))
 F64_SOBJS := $(BUILD)/f64/kernel/entry.o $(BUILD)/f64/kernel/isr.o
@@ -24,7 +25,10 @@ L64_SOBJS := $(BUILD)/l64/kernel/entry.o $(BUILD)/l64/kernel/isr.o
 L32_COBJS := $(addprefix $(BUILD)/l32/kernel/,$(addsuffix .o,$(LIGHT_C)))
 L32_SOBJS := $(BUILD)/l32/kernel/entry32.o $(BUILD)/l32/kernel/isr32.o
 
-all: gomios.img gomios-light64.img gomios-light32.img
+U64_COBJS := $(addprefix $(BUILD)/u64/kernel/,$(addsuffix .o,$(ULTRA_C)))
+U64_SOBJS := $(BUILD)/u64/kernel/entry.o $(BUILD)/u64/kernel/isr.o
+
+all: gomios.img gomios-light64.img gomios-light32.img gomios-ultra64.img
 
 # --- 64-bit objects ---
 
@@ -51,6 +55,26 @@ $(BUILD)/l64/kernel/entry.o: kernel/entry.S
 $(BUILD)/l64/kernel/isr.o: kernel/isr.S
 	@mkdir -p $(dir $@)
 	$(AS) --64 -o $@ $<
+
+# --- Ultra 64 objects ---
+
+$(U64_COBJS): $(BUILD)/u64/kernel/%.o: kernel/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS64) -DW12_ULTRA -c $< -o $@
+
+$(BUILD)/u64/kernel/entry.o: kernel/entry.S
+	@mkdir -p $(dir $@)
+	$(AS) --64 -o $@ $<
+
+$(BUILD)/u64/kernel/isr.o: kernel/isr.S
+	@mkdir -p $(dir $@)
+	$(AS) --64 -o $@ $<
+
+$(BUILD)/stage2_ultra.bin: boot/stage2_ultra.S
+	@mkdir -p $(BUILD)
+	$(AS) --32 -o $(BUILD)/stage2_ultra.o $<
+	$(LD) -m elf_i386 -Ttext=0x8000 -e _stage2 --oformat binary \
+	      -o $@ $(BUILD)/stage2_ultra.o
 
 # --- 32-bit objects ---
 
@@ -102,6 +126,12 @@ $(BUILD)/kernel-l64.bin: $(BUILD)/kernel-l64.elf
 $(BUILD)/kernel-l32.bin: $(BUILD)/kernel-l32.elf
 	objcopy -O binary $< $@
 
+$(BUILD)/kernel-u64.elf: $(U64_COBJS) $(U64_SOBJS) kernel/kernel.ld
+	$(CC) -m64 -nostdlib -no-pie -Wl,-n,-T,kernel/kernel.ld -o $@ $(U64_COBJS) $(U64_SOBJS) -lgcc
+
+$(BUILD)/kernel-u64.bin: $(BUILD)/kernel-u64.elf
+	objcopy -O binary $< $@
+
 # --- images ---
 
 gomios.img: $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/kernel64.bin
@@ -115,6 +145,10 @@ gomios-light64.img: $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/kernel-l64.
 gomios-light32.img: $(BUILD)/stage1.bin $(BUILD)/stage2_32.bin $(BUILD)/kernel-l32.bin
 	$(CARGO) run --quiet --manifest-path tools/mkimg/Cargo.toml -- \
 	    $(BUILD)/stage1.bin $(BUILD)/stage2_32.bin $(BUILD)/kernel-l32.bin $@
+
+gomios-ultra64.img: $(BUILD)/stage1.bin $(BUILD)/stage2_ultra.bin $(BUILD)/kernel-u64.bin
+	$(CARGO) run --quiet --manifest-path tools/mkimg/Cargo.toml -- \
+	    $(BUILD)/stage1.bin $(BUILD)/stage2_ultra.bin $(BUILD)/kernel-u64.bin $@
 
 $(BUILD)/gomiosdata.img:
 	$(CARGO) run --quiet --manifest-path tools/mkimg/Cargo.toml --bin mkdata -- \
@@ -140,6 +174,9 @@ runlight32: gomios-light32.img
 	qemu-system-i386 -drive format=raw,file=gomios-light32.img \
 	    -display none -serial stdio
 
+runultra: gomios-ultra64.img
+	qemu-system-x86_64 -drive format=raw,file=gomios-ultra64.img
+
 test:
 	@mkdir -p $(BUILD)
 	$(CC) -Ikernel -fno-builtin -ffreestanding -Wall -Wextra -O2 -o $(BUILD)/test_all \
@@ -147,6 +184,6 @@ test:
 	$(BUILD)/test_all
 
 clean:
-	rm -rf $(BUILD) gomios.img gomios-light64.img gomios-light32.img
+	rm -rf $(BUILD) gomios.img gomios-light64.img gomios-light32.img gomios-ultra64.img
 
-.PHONY: all run runheadless runlight64 runlight32 test clean
+.PHONY: all run runheadless runlight64 runlight32 runultra test clean
