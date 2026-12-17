@@ -32,3 +32,31 @@ int serial_getchar(void)
         return -1;
     return (char)io_inb(0x3F8);
 }
+
+void serial_readline(char *buf, int max)
+{
+    int n = 0;
+    for (;;) {
+        int c = serial_getchar();
+        if (c < 0)
+            continue;
+        if (c == '\r')
+            continue;
+        if (c == '\n') {
+            serial_write("\n");
+            buf[n] = 0;
+            return;
+        }
+        if (c == 8 || c == 127) {
+            if (n > 0) {
+                n--;
+                serial_write("\b \b");
+            }
+            continue;
+        }
+        if (n < max - 1) {
+            buf[n++] = (char)c;
+            serial_putc((char)c);
+        }
+    }
+}

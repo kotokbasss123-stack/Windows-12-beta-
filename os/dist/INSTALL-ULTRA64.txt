@@ -1,0 +1,8 @@
+Gomios OS Ultra 64 (0.4-early-access)
+
+Zapis: dd if=gomios-ultra64.img of=/dev/sdX bs=1M
+ili Rufus / balenaEtcher (DD mode), BIOS Legacy/CSM.
+
+Minimum: 64-bit CPU, 8 GB RAM (checked at boot; refuses less),
+graphics tested in QEMU/Bochs.
+First boot asks for a promo code (gift card).

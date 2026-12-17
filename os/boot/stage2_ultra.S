@@ -13,6 +13,16 @@ _stage2:
     mov %ax, %ss
     mov $0x7000, %sp
 
+    # --- hardware gate: Ultra 64 needs a 64-bit CPU and >= 8 GiB RAM ---
+    mov $0x80000001, %eax
+    xor %ecx, %ecx
+    cpuid
+    test $0x20000000, %edx      # LM bit: long mode supported
+    jz .gate_fail
+    call .ram_total             # total bytes -> edx:eax (eax lo, edx hi)
+    cmp $2, %edx                # 8 GiB = 0x2_0000_0000
+    jb .gate_fail
+
     mov $dap_kernel, %si
     mov $0x80, %dl
     mov $0x42, %ah
@@ -90,6 +100,53 @@ _stage2:
     mov $0x3F8, %dx
     out %al, %dx
     ret
+
+.ram_total:
+    # sum usable e820 memory; result: eax = low dword, edx = high dword
+    movl $0, 0x6A00
+    movl $0, 0x6A04
+    xor %ebx, %ebx
+    mov $0x6B00, %di
+    mov $0x534D4150, %edx
+.e820_loop:
+    mov $24, %ecx
+    mov $0xE820, %eax
+    int $0x15
+    jc .e820_done
+    cmp $0x534D4150, %eax
+    jne .e820_done
+    cmpl $1, 16(%di)
+    jne .e820_next
+    mov 4(%di), %eax
+    add %eax, 0x6A04
+    mov (%di), %eax
+    add %eax, 0x6A00
+    jnc .e820_next
+    incl 0x6A04
+.e820_next:
+    add $24, %di
+    test %ebx, %ebx
+    jnz .e820_loop
+.e820_done:
+    mov 0x6A00, %eax
+    mov 0x6A04, %edx
+    ret
+
+.gate_fail:
+    # readable message on the default screen via BIOS teletype
+    mov $msg_gate, %si
+    xor %ax, %ax
+    mov %ax, %ds
+    mov $0x0E, %ah
+    mov $0x07, %bh
+1:  lodsb
+    or %al, %al
+    jz .gate_halt
+    int $0x10
+    jmp 1b
+.gate_halt:
+    hlt
+    jmp .gate_halt
 
 .pgsetup:
     mov $0x1000, %eax
@@ -198,6 +255,9 @@ dap_kernel:
     .word 64
     .word 0x0000, 0x1000
     .quad 16
+
+msg_gate:
+    .asciz "Gomios Ultra 64: needs a 64-bit CPU and at least 8 GB RAM.\r\nUse Light or Full instead. System halted."
 
     .align 4
 list_off:

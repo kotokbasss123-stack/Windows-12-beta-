@@ -1,14 +1,37 @@
 #include "shell.h"
 
+#include "activation.h"
 #include "apps.h"
 #include "keyboard.h"
+#include "lib.h"
 #include "pit.h"
+#include "stardard.h"
 #include "util.h"
 #include "vga.h"
 
 #define LINE_MAX 128
 
 static char line[LINE_MAX];
+static char current_user[32];
+static int users_count = 0;
+static int pending_create = 0;
+
+static void activation_screen(void)
+{
+    vga_set_color(VGA_LIGHT_CYAN, VGA_BLACK);
+    vga_write_line("== Gomios activation ==");
+    vga_set_color(VGA_WHITE, VGA_BLACK);
+    vga_write_line("enter the promo code from your gift card:");
+    vga_write_line("(a fresh code is required for every new user)");
+}
+
+static void create_user_screen(void)
+{
+    vga_set_color(VGA_LIGHT_CYAN, VGA_BLACK);
+    vga_write_line("== create your user ==");
+    vga_set_color(VGA_WHITE, VGA_BLACK);
+    vga_write_line("createuser <name> [password]   (password is optional)");
+}
 
 static void prompt(void)
 {
@@ -55,12 +78,85 @@ static int split(char *s, char **argv, int max)
 static void dispatch(char *input)
 {
     char *argv[8];
+    static char qbuf[LINE_MAX];
+    memcpy(qbuf, input, LINE_MAX);
     int argc = split(input, argv, 8);
     if (argc == 0)
         return;
 
+    if (streq(argv[0], "activate") && argc == 2) {
+        if (activation_check(argv[1])) {
+            activation_mark_used();
+            pending_create = 1;
+            vga_set_color(VGA_LIGHT_GREEN, VGA_BLACK);
+            vga_write_line("code accepted. one user can now be created.");
+            vga_set_color(VGA_WHITE, VGA_BLACK);
+            if (users_count == 0)
+                create_user_screen();
+            else
+                vga_write_line("now run: createuser <name> [password]");
+        } else {
+            vga_set_color(VGA_LIGHT_RED, VGA_BLACK);
+            vga_write_line("invalid or already used code.");
+            vga_set_color(VGA_WHITE, VGA_BLACK);
+        }
+        return;
+    }
+
+    if (streq(argv[0], "createuser")) {
+        if (!pending_create) {
+            vga_write_line("a new user needs a fresh promo code: activate <CODE>");
+            return;
+        }
+        if (argc < 2) {
+            vga_write_line("usage: createuser <name> [password]");
+            return;
+        }
+        size_t n = strlen(argv[1]);
+        if (n >= sizeof(current_user))
+            n = sizeof(current_user) - 1;
+        memcpy(current_user, argv[1], n);
+        current_user[n] = 0;
+        users_count++;
+        pending_create = 0;
+        vga_write("user '");
+        vga_write(current_user);
+        if (argc >= 3)
+            vga_write_line("' created (password set). welcome to Gomios.");
+        else
+            vga_write_line("' created (no password). welcome to Gomios.");
+        return;
+    }
+
+    if (users_count == 0 && !pending_create) {
+        vga_write_line("activation required: activate <CODE>");
+        return;
+    }
+
     if (streq(argv[0], "help")) {
         vga_write_line("commands: help about clear echo uptime meminfo ls cat calc edit remind");
+        vga_write_line("stardard: notes table browser assistant store montage roblox whoami");
+    } else if (streq(argv[0], "whoami")) {
+        if (users_count)
+            vga_write_line(current_user);
+        else
+            vga_write_line("no user yet");
+    } else if (streq(argv[0], "stardard")) {
+        stardard_suite();
+    } else if (streq(argv[0], "notes")) {
+        stardard_notes();
+    } else if (streq(argv[0], "table")) {
+        stardard_table();
+    } else if (streq(argv[0], "browser")) {
+        stardard_browser(argc >= 2 ? argv[1] : "");
+    } else if (streq(argv[0], "assistant")) {
+        stardard_assistant(qbuf + 10);
+    } else if (streq(argv[0], "store")) {
+        stardard_store(argc, argv);
+    } else if (streq(argv[0], "montage")) {
+        stardard_montage();
+    } else if (streq(argv[0], "roblox")) {
+        stardard_roblox();
     } else if (streq(argv[0], "about")) {
         about();
     } else if (streq(argv[0], "clear")) {
@@ -122,6 +218,12 @@ static void read_line(void)
 
 void shell_run(void)
 {
+    while (users_count == 0) {
+        if (!pending_create)
+            activation_screen();
+        read_line();
+        dispatch(line);
+    }
     for (;;) {
         prompt();
         read_line();

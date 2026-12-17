@@ -11,9 +11,9 @@ CFLAGS64 := -m64 $(COMMON) -mno-red-zone -mno-mmx -mno-sse -mno-sse2 -mcmodel=sm
 CFLAGS32 := -m32 -march=i686 -mno-80387 -mno-mmx -mno-sse $(COMMON)
 CXXFLAGS := -fno-exceptions -fno-rtti
 
-FULL64_C := main vga idt keyboard pit shell apps serial mem lib ata fat16 ipc srv_fs
-LIGHT_C := main vga idt keyboard pit shell apps serial mem lib
-ULTRA_C := main vga idt keyboard pit serial mem lib ata fat16 ipc srv_fs gfx rtc
+FULL64_C := main vga idt keyboard pit shell apps stardard activation serial mem lib ata fat16 ipc srv_fs
+LIGHT_C := main vga idt keyboard pit shell apps stardard activation serial mem lib
+ULTRA_C := main vga idt keyboard pit serial mem lib activation ata fat16 ipc srv_fs gfx rtc
 
 F64_COBJS := $(addprefix $(BUILD)/f64/kernel/,$(addsuffix .o,$(FULL64_C)))
 F64_SOBJS := $(BUILD)/f64/kernel/entry.o $(BUILD)/f64/kernel/isr.o
@@ -182,6 +182,20 @@ test:
 	$(CC) -Ikernel -fno-builtin -ffreestanding -Wall -Wextra -O2 -o $(BUILD)/test_all \
 	    tests/test_all.c kernel/mem.c kernel/lib.c kernel/fat16.c
 	$(BUILD)/test_all
+
+# --- distributable ZIP archives ---
+GOMIOS_VER := 0.4-early-access
+
+dist: all
+	@mkdir -p dist
+	@printf 'Gomios OS Light 32 ($(GOMIOS_VER))\n\nZapis: dd if=gomios-light32.img of=/dev/sdX bs=1M\nili Rufus / balenaEtcher (DD mode), BIOS Legacy/CSM.\n\nMinimum: 32-bit x86 CPU, 128 MB RAM, PS/2 keyboard.\nFirst boot asks for a promo code (gift card).\n' > dist/INSTALL-LIGHT32.txt
+	@printf 'Gomios OS Light 64 ($(GOMIOS_VER))\n\nZapis: dd if=gomios-light64.img of=/dev/sdX bs=1M\nili Rufus / balenaEtcher (DD mode), BIOS Legacy/CSM.\n\nMinimum: 64-bit x86 CPU, 512 MB RAM, PS/2 keyboard.\nFirst boot asks for a promo code (gift card).\n' > dist/INSTALL-LIGHT64.txt
+	@printf 'Gomios OS Full 64 ($(GOMIOS_VER))\n\nZapis: dd if=gomios.img of=/dev/sdX bs=1M\nili Rufus / balenaEtcher (DD mode), BIOS Legacy/CSM.\n\nMinimum: 64-bit x86 CPU, 512 MB RAM, ATA disk optional.\nFirst boot asks for a promo code (gift card).\n' > dist/INSTALL-FULL64.txt
+	@printf 'Gomios OS Ultra 64 ($(GOMIOS_VER))\n\nZapis: dd if=gomios-ultra64.img of=/dev/sdX bs=1M\nili Rufus / balenaEtcher (DD mode), BIOS Legacy/CSM.\n\nMinimum: 64-bit CPU, 8 GB RAM (checked at boot; refuses less),\ngraphics tested in QEMU/Bochs.\nFirst boot asks for a promo code (gift card).\n' > dist/INSTALL-ULTRA64.txt
+	cd dist && rm -f *.zip && zip -q -j gomios-light32.zip ../gomios-light32.img INSTALL-LIGHT32.txt && zip -q -j gomios-light64.zip ../gomios-light64.img INSTALL-LIGHT64.txt && zip -q -j gomios-full64.zip ../gomios.img INSTALL-FULL64.txt && zip -q -j gomios-ultra64.zip ../gomios-ultra64.img INSTALL-ULTRA64.txt
+	@echo "dist ready: dist/*.zip"
+
+
 
 clean:
 	rm -rf $(BUILD) gomios.img gomios-light64.img gomios-light32.img gomios-ultra64.img

@@ -78,6 +78,25 @@ void gfx_fill_rect(int x, int y, int w, int h, uint8_t r, uint8_t g, uint8_t b)
             gfx_putpixel(x + col, y + row, r, g, b);
 }
 
+void gfx_panel(int x, int y, int w, int h)
+{
+    for (int row = 0; row < h; row++) {
+        for (int col = 0; col < w; col++) {
+            int px = x + col;
+            int py = y + row;
+            if (px < 0 || py < 0 || px >= (int)gfx.width || py >= (int)gfx.height)
+                continue;
+            uint8_t *fb = (uint8_t *)(uintptr_t)gfx.lfb;
+            uint8_t *p = fb + (size_t)py * gfx.pitch + (size_t)px * (gfx.bpp / 8);
+            p[0] = (uint8_t)(p[0] * 30 / 100);
+            p[1] = (uint8_t)(p[1] * 30 / 100);
+            p[2] = (uint8_t)(p[2] * 35 / 100);
+            if (gfx.bpp >= 32)
+                p[3] = 0;
+        }
+    }
+}
+
 void gfx_wallpaper(void)
 {
     for (int y = 0; y < (int)gfx.height; y++) {
