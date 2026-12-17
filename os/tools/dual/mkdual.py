@@ -6,6 +6,7 @@ Partition 1 (FAT16, syslinux): Linux kernel (vmlinuz) + tiny initramfs
 Partition 2: the Gomios OS image itself (stage1 VBR patched with the
   partition LBA so it loads stage2/kernel relative to its partition).
 """
+import argparse
 import struct
 import subprocess
 import sys
@@ -26,7 +27,7 @@ SYSLINUX_MBR = "/usr/lib/syslinux/mbr/mbr.bin"
 SYSLINUX_MODULES = "/usr/lib/syslinux/modules/bios"
 
 
-def build_fs(linux_kernel: str, initrd: str, workdir: str) -> bytes:
+def build_fs(linux_kernel: str, initrd: str, workdir: str, plus_windows: bool) -> bytes:
     fs = os.path.join(workdir, "fs.img")
     subprocess.run(["mformat", "-i", fs, "-C", "-T", str(P1_SECTORS),
                     "-h", "255", "-s", "63"], check=True)
@@ -46,6 +47,14 @@ def build_fs(linux_kernel: str, initrd: str, workdir: str) -> bytes:
         "  KERNEL chain.c32\n"
         "  APPEND hd0 2\n"
     )
+    if plus_windows:
+        cfg += (
+            "\n"
+            "LABEL windows\n"
+            "  MENU LABEL Windows (installed on this PC)\n"
+            "  KERNEL chain.c32\n"
+            "  APPEND hd1\n"
+        )
     with open(os.path.join(workdir, "syslinux.cfg"), "w") as f:
         f.write(cfg)
     for src, dst in [
@@ -64,9 +73,18 @@ def build_fs(linux_kernel: str, initrd: str, workdir: str) -> bytes:
 
 
 def main() -> None:
-    linux_kernel = sys.argv[1]
-    initrd = sys.argv[2]
-    workdir = sys.argv[3] if len(sys.argv) > 3 else "/tmp/dualwork"
+    ap = argparse.ArgumentParser()
+    ap.add_argument("linux_kernel")
+    ap.add_argument("initrd")
+    ap.add_argument("--workdir", default="/tmp/dualwork")
+    ap.add_argument("--plus-windows", action="store_true",
+                    help="add a menu entry chainloading the installed Windows (hd1)")
+    ap.add_argument("--out", default=None)
+    args = ap.parse_args()
+    linux_kernel = args.linux_kernel
+    initrd = args.initrd
+    workdir = args.workdir
+    out = args.out or OUT
     os.makedirs(workdir, exist_ok=True)
 
     with open(os.path.join(BUILD, "stage1.bin"), "rb") as f:
@@ -94,7 +112,7 @@ def main() -> None:
     img[446:510] = table
     img[510:512] = b"\x55\xaa"
 
-    fs = build_fs(linux_kernel, initrd, workdir)
+    fs = build_fs(linux_kernel, initrd, workdir, args.plus_windows)
     assert len(fs) == P1_SECTORS * SECT
     img[P1_LBA * SECT:(P1_LBA + P1_SECTORS) * SECT] = fs
 
@@ -103,10 +121,12 @@ def main() -> None:
     part2[SECT:SECT + len(gomios) - SECT] = gomios[SECT:]
     img[P2_LBA * SECT:(P2_LBA + P2_SECTORS) * SECT] = part2
 
-    with open(OUT, "wb") as f:
+    with open(out, "wb") as f:
         f.write(img)
-    print("wrote", OUT, len(img), "bytes;",
-          "entries: gomioslinux (default), gomios (chain->part2 @LBA %d)" % P2_LBA)
+    entries = "gomioslinux (default), gomios (chain->part2 @LBA %d)" % P2_LBA
+    if args.plus_windows:
+        entries += ", windows (chain->hd1)"
+    print("wrote", out, len(img), "bytes; entries:", entries)
 
 
 if __name__ == "__main__":

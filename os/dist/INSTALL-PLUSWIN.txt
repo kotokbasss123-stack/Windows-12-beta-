@@ -1,0 +1,19 @@
+Gomios Plus Windows (0.4-early-access)
+
+One flash drive, three boot menu entries:
+  Gomios/Linux  - Linux 6.12 kernel + busybox
+  Gomios        - our own kernel (promo activation)
+  Windows       - boots the Windows ALREADY INSTALLED on this PC (hd1)
+
+Zapis: gunzip gomios-plus-windows.img.gz, then
+dd if=gomios-plus-windows.img of=/dev/sdX bs=1M
+or Rufus / balenaEtcher (DD mode), BIOS Legacy/CSM.
+
+IMPORTANT: this image does NOT contain Windows. The Microsoft kernel
+is proprietary and cannot be bundled or redistributed. The menu entry
+chainloads the Windows bootloader on the internal disk, so Windows
+must already be installed on the PC. If the internal disk is not hd1
+on your machine, the boot order may differ.
+
+Minimum: 64-bit x86 CPU, 256 MB RAM (Linux entry), 512 MB (Gomios).
+First boot of Gomios asks for a promo code (gift card).
