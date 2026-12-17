@@ -1,4 +1,4 @@
-Gomios OS Dual USB (0.4-early-access)
+Gomios OS Dual USB (0.5-early-access)
 
 One flash drive, two systems: a boot menu offers
   Gomios/Linux  - Linux 6.12 kernel + busybox (real-program compatibility)

@@ -58,6 +58,33 @@ static void uptime(void)
     vga_write_line(" s");
 }
 
+/* State persistence hooks. Weak by default (bare-metal: state lives in
+ * RAM for the session); a hosted port (Android) overrides them to load
+ * and save the state file, so users and burned codes survive updates. */
+__attribute__((weak)) int shell_restore_user(char *name, int size)
+{
+    (void)name;
+    (void)size;
+    return 0;
+}
+
+__attribute__((weak)) void shell_state_user_created(const char *name, int has_password)
+{
+    (void)name;
+    (void)has_password;
+}
+
+__attribute__((weak)) void shell_state_code_burned(const char *code)
+{
+    (void)code;
+}
+
+__attribute__((weak)) int shell_state_code_used(const char *code)
+{
+    (void)code;
+    return 0;
+}
+
 static int split(char *s, char **argv, int max)
 {
     int argc = 0;
@@ -85,8 +112,9 @@ static void dispatch(char *input)
         return;
 
     if (streq(argv[0], "activate") && argc == 2) {
-        if (activation_check(argv[1])) {
+        if (!shell_state_code_used(argv[1]) && activation_check(argv[1])) {
             activation_mark_used();
+            shell_state_code_burned(argv[1]);
             pending_create = 1;
             vga_set_color(VGA_LIGHT_GREEN, VGA_BLACK);
             vga_write_line("code accepted. one user can now be created.");
@@ -119,6 +147,7 @@ static void dispatch(char *input)
         current_user[n] = 0;
         users_count++;
         pending_create = 0;
+        shell_state_user_created(current_user, argc >= 3);
         vga_write("user '");
         vga_write(current_user);
         if (argc >= 3)
@@ -218,6 +247,8 @@ static void read_line(void)
 
 void shell_run(void)
 {
+    if (shell_restore_user(current_user, sizeof(current_user)))
+        users_count = 1;
     while (users_count == 0) {
         if (!pending_create)
             activation_screen();

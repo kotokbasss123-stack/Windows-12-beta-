@@ -184,7 +184,7 @@ test:
 	$(BUILD)/test_all
 
 # --- distributable ZIP archives ---
-GOMIOS_VER := 0.4-early-access
+GOMIOS_VER := 0.5-early-access
 
 dist: all
 	@mkdir -p dist
