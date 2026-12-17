@@ -23,6 +23,11 @@ _stage2:
     cmp $2, %edx                # 8 GiB = 0x2_0000_0000
     jb .gate_fail
 
+    mov 0x0500, %eax
+    or %eax, %eax
+    jz .nooff
+    add %eax, dap_kernel+8
+.nooff:
     mov $dap_kernel, %si
     mov $0x80, %dl
     mov $0x42, %ah

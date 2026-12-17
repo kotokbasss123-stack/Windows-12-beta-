@@ -14,6 +14,11 @@ _stage2:
     mov %ax, %ss
     mov $0x7000, %sp
 
+    mov 0x0500, %eax
+    or %eax, %eax
+    jz .nooff
+    add %eax, dap_kernel+8
+.nooff:
     mov $dap_kernel, %si
     mov $0x80, %dl
     mov $0x42, %ah

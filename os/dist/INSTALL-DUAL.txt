@@ -1,0 +1,15 @@
+Gomios OS Dual USB (0.4-early-access)
+
+One flash drive, two systems: a boot menu offers
+  Gomios/Linux  - Linux 6.12 kernel + busybox (real-program compatibility)
+  Gomios        - our own kernel (own boot chain, promo activation)
+
+Zapis: gunzip gomios-dual.img.gz, then
+dd if=gomios-dual.img of=/dev/sdX bs=1M
+or Rufus / balenaEtcher (DD mode), BIOS Legacy/CSM.
+At the boot: prompt press Enter for Gomios/Linux
+type gomios and Enter for the own-kernel Gomios.
+
+Minimum (Linux entry): 64-bit x86 CPU, 256 MB RAM.
+Minimum (Gomios entry): 64-bit x86 CPU, 512 MB RAM.
+First boot of Gomios asks for a promo code (gift card).
