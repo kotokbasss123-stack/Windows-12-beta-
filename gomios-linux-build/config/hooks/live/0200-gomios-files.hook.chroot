@@ -1,0 +1,172 @@
+#!/bin/sh
+set -e
+echo "gomios x-gomios-version=1.0" > /etc/gomios-release
+sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Gomios OS 1.0"/; s/^NAME=.*/NAME="Gomios OS"/' /etc/os-release 2>/dev/null || true
+echo gomios > /etc/hostname
+mkdir -p /etc/lightdm /etc/xdg/xfce4/panel /etc/xdg/xfconf/xfce-perchannel-xml /etc/xdg/autostart /usr/share/backgrounds
+cat > /etc/lightdm/lightdm-gtk-greeter.conf <<'G'
+[greeter]
+background = /usr/share/backgrounds/gomios-wallpaper.png
+theme-name = Adwaita-dark
+icon-theme-name = Papirus-Dark
+font-name = Inter 11
+G
+cat > /etc/xdg/xfce4/panel/default.xml <<'PANEL'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-panel" version="1.0">
+  <property name="configver" type="int" value="2"/>
+  <property name="panels" type="uint" value="2">
+    <property name="panel-1" type="empty">
+      <property name="position" type="string" value="p=4;x=0;y=0"/>
+      <property name="size" type="uint" value="48"/>
+      <property name="length" type="uint" value="100"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-alpha" type="uint" value="60"/>
+      <property name="plugin-ids" type="array">
+        <value type="int" value="1"/>
+        <value type="int" value="2"/>
+        <value type="int" value="3"/>
+        <value type="int" value="4"/>
+        <value type="int" value="5"/>
+        <value type="int" value="6"/>
+      </property>
+    </property>
+    <property name="panel-2" type="empty">
+      <property name="position" type="string" value="p=0;x=0;y=0"/>
+      <property name="size" type="uint" value="28"/>
+      <property name="length" type="uint" value="100"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-alpha" type="uint" value="55"/>
+      <property name="plugin-ids" type="array">
+        <value type="int" value="11"/>
+        <value type="int" value="12"/>
+        <value type="int" value="13"/>
+        <value type="int" value="14"/>
+        <value type="int" value="15"/>
+      </property>
+    </property>
+  </property>
+  <property name="plugins" type="empty">
+    <property name="plugin-1" type="string" value="whiskermenu"/>
+    <property name="plugin-2" type="string" value="separator"/>
+    <property name="plugin-3" type="string" value="tasklist">
+      <property name="show-labels" type="bool" value="false"/>
+      <property name="flat-buttons" type="bool" value="true"/>
+    </property>
+    <property name="plugin-4" type="string" value="separator">
+      <property name="expand" type="bool" value="true"/>
+    </property>
+    <property name="plugin-5" type="string" value="pager"/>
+    <property name="plugin-6" type="string" value="clock"/>
+    <property name="plugin-11" type="string" value="applicationsmenu">
+      <property name="button-title" type="string" value="Gomios"/>
+      <property name="show-button-title" type="bool" value="true"/>
+    </property>
+    <property name="plugin-12" type="string" value="separator"/>
+    <property name="plugin-13" type="string" value="windowmenu"/>
+    <property name="plugin-14" type="string" value="separator">
+      <property name="expand" type="bool" value="true"/>
+    </property>
+    <property name="plugin-15" type="string" value="systray"/>
+  </property>
+</channel>
+PANEL
+cp /etc/xdg/xfce4/panel/default.xml /etc/xdg/xfconf/xfce-perchannel-xml/xfce4-panel.xml
+cat > /etc/xdg/xfconf/xfce-perchannel-xml/xsettings.xml <<'X'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="ThemeName" type="string" value="Arc-Dark"/>
+    <property name="IconThemeName" type="string" value="Papirus-Dark"/>
+    <property name="FontName" type="string" value="Inter 10"/>
+  </property>
+</channel>
+X
+cat > /etc/xdg/xfconf/xfce-perchannel-xml/xfwm4.xml <<'W'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfwm4" version="1.0">
+  <property name="general" type="empty">
+    <property name="use_compositing" type="bool" value="true"/>
+    <property name="theme" type="string" value="Arc-Dark"/>
+    <property name="title_font" type="string" value="Inter Semi-Bold 9"/>
+  </property>
+</channel>
+W
+sed -i 's|name="ThemeName" type="string" value="[^"]*"|name="ThemeName" type="string" value="Arc-Dark"|; s|name="IconThemeName" type="string" value="[^"]*"|name="IconThemeName" type="string" value="Papirus-Dark"|; s|name="FontName" type="string" value="[^"]*"|name="FontName" type="string" value="Inter 10"|' /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml
+cp /etc/xdg/xfconf/xfce-perchannel-xml/xfwm4.xml /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
+cat > /etc/xdg/xfconf/xfce-perchannel-xml/xfce4-desktop.xml <<'D'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-desktop" version="1.0">
+  <property name="backdrop" type="empty">
+    <property name="screen0" type="empty">
+      <property name="monitor0" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="last-image" type="string" value="/usr/share/backgrounds/gomios-wallpaper.png"/>
+          <property name="image-style" type="int" value="5"/>
+        </property>
+      </property>
+    </property>
+  </property>
+</channel>
+D
+cat > /etc/xdg/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml <<'K'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-keyboard-shortcuts" version="1.0">
+  <property name="commands" type="empty">
+    <property name="default" type="empty">
+      <property name="&lt;Super&gt;l" type="string" value="gomios-lock"/>
+    </property>
+  </property>
+</channel>
+K
+cat > /etc/xdg/picom-gomios.conf <<'PIC'
+backend = "glx";
+vsync = true;
+corner-radius = 12;
+rounded-corners = true;
+blur-background = true;
+blur-kern = "3x3box";
+opacity-rule = [
+  "85:class_g = 'Xfce4-panel'",
+  "90:class_g = 'Whisker Menu'"
+];
+wintypes {
+  tooltip = { fade = true; shadow = true; opacity = 0.9; };
+  dock = { shadow = false; };
+};
+PIC
+cat > /etc/xdg/autostart/picom-gomios.desktop <<'AUTO'
+[Desktop Entry]
+Type=Application
+Name=Gomios Glass Effects
+Exec=picom --config /etc/xdg/picom-gomios.conf
+X-GNOME-Autostart-enabled=true
+AUTO
+cat > /usr/bin/gomios-desktop-setup <<'HK'
+#!/bin/sh
+sleep 8
+xfconf-query -c xfce4-keyboard-shortcuts -n -p "/commands/default/<Super>l" -t string -s "gomios-lock" 2>/dev/null
+WP=/usr/share/backgrounds/gomios-wallpaper.png
+MON=$(xrandr 2>/dev/null | awk '/ connected/{print $1; exit}')
+for M in "$MON" monitor0; do
+  [ -n "$M" ] || continue
+  xfconf-query -c xfce4-desktop -n -p "/backdrop/screen0/monitor${M}/workspace0/last-image" -t string -s "$WP" 2>/dev/null
+  xfconf-query -c xfce4-desktop -n -p "/backdrop/screen0/monitor${M}/workspace0/image-style" -t int -s 5 2>/dev/null
+  xfconf-query -c xfce4-desktop -n -p "/backdrop/screen0/monitor${M}/image-style" -t int -s 5 2>/dev/null
+done
+HK
+chmod 755 /usr/bin/gomios-desktop-setup
+cat > /etc/xdg/autostart/gomios-hotkey.desktop <<'HKD'
+[Desktop Entry]
+Type=Application
+Name=Gomios Desktop Setup
+Exec=/usr/bin/gomios-desktop-setup
+X-GNOME-Autostart-enabled=true
+HKD
+cat > /etc/pam.d/gomios-lock <<'PAM'
+#%PAM-1.0
+auth       sufficient   pam_unix.so nullok
+auth       include      common-auth
+account    include      common-account
+PAM
+exit 0
