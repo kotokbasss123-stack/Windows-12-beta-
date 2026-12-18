@@ -67,7 +67,7 @@ firmware-brcm80211
 firmware-intel-sound
 firmware-sof-signed
 firmware-amd-graphics
-firmware-nvidia-gpu
+firmware-nvidia-graphics
 firmware-mediatek
 firmware-libertas
 usb-modeswitch
