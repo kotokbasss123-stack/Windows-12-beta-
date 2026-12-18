@@ -92,6 +92,8 @@ cat > /etc/xdg/xfconf/xfce-perchannel-xml/xfwm4.xml <<'W'
   </property>
 </channel>
 W
+sed -i 's|name="ThemeName" type="string" value="[^"]*"|name="ThemeName" type="string" value="Arc-Dark"|; s|name="IconThemeName" type="string" value="[^"]*"|name="IconThemeName" type="string" value="Papirus-Dark"|; s|name="FontName" type="string" value="[^"]*"|name="FontName" type="string" value="Inter 10"|' /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml
+cp /etc/xdg/xfconf/xfce-perchannel-xml/xfwm4.xml /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
 cat > /etc/xdg/xfconf/xfce-perchannel-xml/xfce4-desktop.xml <<'D'
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfce4-desktop" version="1.0">
@@ -140,17 +142,25 @@ Name=Gomios Glass Effects
 Exec=picom --config /etc/xdg/picom-gomios.conf
 X-GNOME-Autostart-enabled=true
 AUTO
-cat > /usr/bin/gomios-hotkey-setup <<'HK'
+cat > /usr/bin/gomios-desktop-setup <<'HK'
 #!/bin/sh
 sleep 8
 xfconf-query -c xfce4-keyboard-shortcuts -n -p "/commands/default/<Super>l" -t string -s "gomios-lock" 2>/dev/null
+WP=/usr/share/backgrounds/gomios-wallpaper.png
+MON=$(xrandr 2>/dev/null | awk '/ connected/{print $1; exit}')
+for M in "$MON" monitor0; do
+  [ -n "$M" ] || continue
+  xfconf-query -c xfce4-desktop -n -p "/backdrop/screen0/monitor${M}/workspace0/last-image" -t string -s "$WP" 2>/dev/null
+  xfconf-query -c xfce4-desktop -n -p "/backdrop/screen0/monitor${M}/workspace0/image-style" -t int -s 5 2>/dev/null
+  xfconf-query -c xfce4-desktop -n -p "/backdrop/screen0/monitor${M}/image-style" -t int -s 5 2>/dev/null
+done
 HK
-chmod 755 /usr/bin/gomios-hotkey-setup
+chmod 755 /usr/bin/gomios-desktop-setup
 cat > /etc/xdg/autostart/gomios-hotkey.desktop <<'HKD'
 [Desktop Entry]
 Type=Application
-Name=Gomios Lock Hotkey
-Exec=/usr/bin/gomios-hotkey-setup
+Name=Gomios Desktop Setup
+Exec=/usr/bin/gomios-desktop-setup
 X-GNOME-Autostart-enabled=true
 HKD
 cat > /etc/pam.d/gomios-lock <<'PAM'

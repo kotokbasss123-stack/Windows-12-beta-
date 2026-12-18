@@ -3,6 +3,7 @@ live-boot
 live-config
 systemd-sysv
 xfce4
+xfce4-whiskermenu-plugin
 xfce4-terminal
 thunar
 mousepad
