@@ -199,7 +199,7 @@ cat > /usr/bin/gomios-desktop-setup <<'HK'
 sleep 8
 xfconf-query -c xfce4-keyboard-shortcuts -n -p "/commands/default/<Super>l" -t string -s "gomios-lock" 2>/dev/null
 WP=/usr/share/backgrounds/gomios-wallpaper.png
-MON=$(xrandr 2>/dev/null | awk '/ connected/{print $1; exit}')
+MON=$(grep -l connected /sys/class/drm/*/status 2>/dev/null | head -1 | sed 's|.*/card[0-9]*-||; s|/status||')
 for M in "$MON" monitor0; do
   [ -n "$M" ] || continue
   xfconf-query -c xfce4-desktop -n -p "/backdrop/screen0/monitor${M}/workspace0/last-image" -t string -s "$WP" 2>/dev/null

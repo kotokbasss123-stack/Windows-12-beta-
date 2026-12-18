@@ -15,6 +15,7 @@ lightdm-gtk-greeter
 xserver-xorg
 xserver-xorg-video-all
 xserver-xorg-input-all
+x11-xserver-utils
 network-manager
 network-manager-gnome
 dbus-x11
