@@ -87,8 +87,8 @@ int main(int argc, char **argv) {
     XGCValues gv;
     GC gc = XCreateGC(dpy, bgpix, 0, &gv);
     XColor top, bot;
-    top.red = 1400; top.green = 1700; top.blue = 4600;
-    bot.red = 900; bot.green = 700; bot.blue = 2400;
+    top.red = 257; top.green = 7196; top.blue = 10794;
+    bot.red = 0; bot.green = 24158; bot.blue = 31611;
     for (int y = 0; y < sh; y++) {
         double t = (double)y / sh;
         XColor c;
@@ -125,6 +125,7 @@ int main(int argc, char **argv) {
     char pw[128] = "";
     int unlock_try = 0, unlocked = 0;
     int mode = 0;
+    int force = 1;
     char lastmin[8] = "";
 
     while (!unlocked) {
@@ -133,7 +134,8 @@ int main(int argc, char **argv) {
         localtime_r(&now, &tmnow);
         char minonly[8];
         strftime(minonly, sizeof minonly, "%M", &tmnow);
-        int need = strcmp(minonly, lastmin) != 0 || mode == 1 || unlock_try;
+        int need = force || strcmp(minonly, lastmin) != 0 || mode == 1 || unlock_try;
+        force = 0;
 
         if (need) {
             XSetWindowBackgroundPixmap(dpy, win, bgpix);
@@ -166,6 +168,7 @@ int main(int argc, char **argv) {
 
         XEvent ev;
         XNextEvent(dpy, &ev);
+        if (ev.type == Expose) { force = 1; continue; }
         if (ev.type == KeyPress) {
             KeySym ks; char buf[16];
             int n = XLookupString(&ev.xkey, buf, sizeof buf, &ks, NULL);

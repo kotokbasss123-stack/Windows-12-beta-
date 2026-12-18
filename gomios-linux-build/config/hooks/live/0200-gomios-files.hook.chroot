@@ -106,7 +106,6 @@ cat > /etc/xdg/xfconf/xfce-perchannel-xml/xfce4-desktop.xml <<'D'
     </property>
   </property>
 </channel>
-D
 cat > /etc/xdg/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml <<'K'
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfce4-keyboard-shortcuts" version="1.0">
@@ -142,6 +141,7 @@ X-GNOME-Autostart-enabled=true
 AUTO
 cat > /etc/pam.d/gomios-lock <<'PAM'
 #%PAM-1.0
+auth       sufficient   pam_unix.so nullok
 auth       include      common-auth
 account    include      common-account
 PAM

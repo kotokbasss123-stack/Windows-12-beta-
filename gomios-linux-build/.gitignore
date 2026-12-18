@@ -5,3 +5,13 @@ binary/
 *.iso
 *.img
 build.log
+.build/
+chroot.files
+chroot.packages.install
+chroot.packages.live
+binary.modified_timestamps
+config/binary
+config/bootstrap
+config/chroot
+config/common
+config/package-lists/*.list.live
