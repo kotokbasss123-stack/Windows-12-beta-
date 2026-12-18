@@ -122,19 +122,71 @@ K
 cat > /etc/xdg/picom-gomios.conf <<'PIC'
 backend = "glx";
 vsync = true;
-corner-radius = 12;
+corner-radius = 14;
 rounded-corners = true;
+rounded-corners-exclude = [
+  "window_type = 'dock'"
+];
 blur-background = true;
-blur-kern = "3x3box";
+blur-kern = "5x5box";
+blur-background-exclude = [
+  "window_type = 'dock'"
+];
+shadow = true;
+shadow-radius = 18;
+shadow-opacity = 0.45;
+shadow-offset-x = -8;
+shadow-offset-y = -8;
+shadow-exclude = [
+  "window_type = 'dock'",
+  "window_type = 'desktop'",
+  "name = 'Notification'"
+];
+fading = true;
+fade-delta = 6;
+fade-in-step = 0.06;
+fade-out-step = 0.06;
 opacity-rule = [
-  "85:class_g = 'Xfce4-panel'",
-  "90:class_g = 'Whisker Menu'"
+  "88:class_g = 'Xfce4-panel'",
+  "92:class_g = 'Whisker Menu'",
+  "96:class_g = 'Xfce4-terminal'"
 ];
 wintypes {
   tooltip = { fade = true; shadow = true; opacity = 0.9; };
+  menu = { shadow = true; };
+  dropdown_menu = { shadow = true; };
+  popup_menu = { shadow = true; };
+  notification = { shadow = false; };
   dock = { shadow = false; };
 };
 PIC
+mkdir -p /etc/skel/.config/gtk-3.0
+cat > /etc/skel/.config/gtk-3.0/gtk.css <<'CSS'
+/* Gomios glass UI */
+.xfce4-panel {
+  background: rgba(16, 19, 28, 0.72);
+  border: none;
+}
+.xfce4-panel button {
+  border-radius: 8px;
+  background: transparent;
+}
+.xfce4-panel button:hover {
+  background: rgba(120, 160, 255, 0.18);
+}
+.whiskermenu-window,
+whiskermenu-window {
+  border-radius: 14px;
+}
+menu,
+.menu,
+.popup {
+  border-radius: 12px;
+}
+window {
+  border-radius: 12px;
+}
+CSS
 cat > /etc/xdg/autostart/picom-gomios.desktop <<'AUTO'
 [Desktop Entry]
 Type=Application
@@ -147,7 +199,7 @@ cat > /usr/bin/gomios-desktop-setup <<'HK'
 sleep 8
 xfconf-query -c xfce4-keyboard-shortcuts -n -p "/commands/default/<Super>l" -t string -s "gomios-lock" 2>/dev/null
 WP=/usr/share/backgrounds/gomios-wallpaper.png
-MON=$(xrandr 2>/dev/null | awk '/ connected/{print $1; exit}')
+MON=$(grep -l connected /sys/class/drm/*/status 2>/dev/null | head -1 | sed 's|.*/card[0-9]*-||; s|/status||')
 for M in "$MON" monitor0; do
   [ -n "$M" ] || continue
   xfconf-query -c xfce4-desktop -n -p "/backdrop/screen0/monitor${M}/workspace0/last-image" -t string -s "$WP" 2>/dev/null
