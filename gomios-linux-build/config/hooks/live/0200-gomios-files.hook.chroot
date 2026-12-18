@@ -106,6 +106,7 @@ cat > /etc/xdg/xfconf/xfce-perchannel-xml/xfce4-desktop.xml <<'D'
     </property>
   </property>
 </channel>
+D
 cat > /etc/xdg/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml <<'K'
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfce4-keyboard-shortcuts" version="1.0">
@@ -139,6 +140,19 @@ Name=Gomios Glass Effects
 Exec=picom --config /etc/xdg/picom-gomios.conf
 X-GNOME-Autostart-enabled=true
 AUTO
+cat > /usr/bin/gomios-hotkey-setup <<'HK'
+#!/bin/sh
+sleep 8
+xfconf-query -c xfce4-keyboard-shortcuts -n -p "/commands/default/<Super>l" -t string -s "gomios-lock" 2>/dev/null
+HK
+chmod 755 /usr/bin/gomios-hotkey-setup
+cat > /etc/xdg/autostart/gomios-hotkey.desktop <<'HKD'
+[Desktop Entry]
+Type=Application
+Name=Gomios Lock Hotkey
+Exec=/usr/bin/gomios-hotkey-setup
+X-GNOME-Autostart-enabled=true
+HKD
 cat > /etc/pam.d/gomios-lock <<'PAM'
 #%PAM-1.0
 auth       sufficient   pam_unix.so nullok
