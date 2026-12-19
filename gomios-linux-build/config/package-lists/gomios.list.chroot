@@ -17,7 +17,7 @@ xserver-xorg-video-all
 xserver-xorg-input-all
 x11-xserver-utils
 network-manager
-network-manager-gnome
+network-manager-applet
 dbus-x11
 gvfs
 gvfs-backends
@@ -42,7 +42,7 @@ vlc
 mpv
 audacious
 thunderbird
-evince
+papers
 file-roller
 ristretto
 gnote
@@ -50,7 +50,6 @@ gnome-disk-utility
 pavucontrol
 blueman
 bluetooth
-cheese
 simple-scan
 sane-utils
 cups

@@ -1,0 +1,3 @@
+#!/bin/sh
+set -e
+sed -i 's| deb-src| deb-src|; s|^deb http://deb.debian.org/debian/ testing main$|deb http://deb.debian.org/debian/ testing main contrib non-free non-free-firmware|; s|^deb http://security.debian.org/ testing-security main$|deb http://security.debian.org/ testing-security main contrib non-free non-free-firmware|; s|^deb http://deb.debian.org/debian/ testing-updates main$|deb http://deb.debian.org/debian/ testing-updates main contrib non-free non-free-firmware|' /etc/apt/sources.list
