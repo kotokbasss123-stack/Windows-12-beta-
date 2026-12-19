@@ -1,0 +1,253 @@
+#!/usr/bin/python3
+# Gomios Activation: promo code screen (offline tag scheme, same as kernel v0.5)
+# Community code: #gomioscommunitihub - unlimited activations, once per device, 30 days
+import os, sys, json, time
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, Gdk, GLib
+
+GLib.set_prgname('gomios-promo')
+GLib.set_application_name('Gomios Activation')
+
+SECRET_FILE = '/usr/local/share/gomios/promo.secret'
+ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+ALPHABETrev = {c: i for i, c in enumerate(ALPHABET)}
+CFG_DIR = os.path.expanduser('~/.config/gomios')
+STATE_FILE = os.path.join(CFG_DIR, 'activated.json')
+
+COMMUNITY_CODES = {'GOMIOSCOMMUNITIHUB', 'GOMIOSCOMMUNITYHUB'}
+COMMUNITY_DAYS = 30
+COMMUNITY_MARKER = '/var/lib/gomios/community-used'
+
+CSS = b'''
+window { background: transparent; }
+#card { background: rgba(15, 18, 27, 0.92); border-radius: 18px;
+  border: 1px solid rgba(130, 165, 255, 0.25); padding: 30px; }
+#title { color: #eef2ff; font-size: 22px; font-weight: bold; }
+#subtitle { color: #9aa6c0; font-size: 12px; }
+#codeentry { background: rgba(255, 255, 255, 0.09); border-radius: 10px;
+  color: #eef2ff; padding: 10px 14px; font-size: 15px;
+  border: 1px solid rgba(130, 165, 255, 0.25); }
+#codeentry:focus { border: 1px solid rgba(130, 165, 255, 0.7); }
+#activate { background: rgba(90, 140, 255, 0.85); color: white;
+  border-radius: 10px; padding: 10px 22px; font-weight: bold; }
+#activate:hover { background: rgba(110, 158, 255, 0.95); }
+#status { color: #9aa6c0; font-size: 12px; }
+#ok { color: #6fd48a; font-size: 13px; font-weight: bold; }
+#bad { color: #ff7a7a; font-size: 13px; font-weight: bold; }
+'''
+
+
+def fnv1a64(data: bytes) -> int:
+    h = 0xCBF29CE484222325
+    for b in data:
+        h ^= b
+        h = (h * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+def load_secret():
+    try:
+        return open(SECRET_FILE).read().strip()
+    except Exception:
+        return ''
+
+
+def normalize(code):
+    return code.strip().upper().replace('#', '').replace('-', '').replace(' ', '')
+
+
+def check_code(code):
+    secret = load_secret()
+    if not secret:
+        return False
+    c = code.strip().upper().replace(' ', '')
+    parts = c.split('-')
+    if len(parts) == 3 and parts[0] == 'GOMIOS':
+        body = parts[1] + parts[2]
+    else:
+        body = c.replace('GOMIOS', '')
+    if len(body) != 10:
+        return False
+    for ch in body:
+        if ch not in ALPHABET:
+            return False
+    payload, tag = body[:7], body[7:]
+    mac = (fnv1a64((secret + payload).encode()) & 0xFFFFFFFF) % 29791
+    given = (ALPHABETrev[tag[0]] + ALPHABETrev[tag[1]] * 31
+             + ALPHABETrev[tag[2]] * 961)
+    return mac == given
+
+
+def is_community(code):
+    return normalize(code) in COMMUNITY_CODES
+
+
+def community_used_on_device():
+    if os.path.exists(COMMUNITY_MARKER):
+        return True
+    try:
+        st = load_state()
+        if st.get('kind') == 'community':
+            return True
+    except Exception:
+        pass
+    return os.path.exists(os.path.join(CFG_DIR, 'community-device-used'))
+
+
+def mark_device_used():
+    ok = False
+    ts = str(int(time.time()))
+    for cmd in (
+        "sudo -n sh -c 'mkdir -p /var/lib/gomios && echo %s > /var/lib/gomios/community-used'" % ts,
+        "pkexec sh -c 'mkdir -p /var/lib/gomios && echo %s > /var/lib/gomios/community-used'" % ts,
+    ):
+        try:
+            r = subprocess_run(cmd)
+            if r and os.path.exists(COMMUNITY_MARKER):
+                ok = True
+                break
+        except Exception:
+            pass
+    if not ok:
+        try:
+            os.makedirs(CFG_DIR, exist_ok=True)
+            open(os.path.join(CFG_DIR, 'community-device-used'), 'w').write(ts)
+        except Exception:
+            pass
+
+
+def subprocess_run(cmd):
+    import subprocess
+    try:
+        p = subprocess.run(['sh', '-c', cmd], timeout=20,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return p.returncode == 0
+    except Exception:
+        return False
+
+
+def load_state():
+    try:
+        with open(STATE_FILE) as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_state(st):
+    os.makedirs(CFG_DIR, exist_ok=True)
+    with open(STATE_FILE, 'w') as f:
+        json.dump(st, f)
+
+
+def effective_state():
+    st = load_state()
+    if not st.get('activated'):
+        return st
+    if st.get('kind') == 'community':
+        if time.time() > st.get('expires_at', 0):
+            st['activated'] = False
+            st['expired'] = True
+            save_state(st)
+    return st
+
+
+class PromoWin(Gtk.Window):
+    def __init__(self):
+        super().__init__(title='Gomios Activation')
+        self.set_name('startmenu')
+        self.set_decorated(False)
+        self.set_resizable(False)
+        self.set_default_size(460, 430)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        vis = Gdk.Screen.get_default().get_rgba_visual()
+        if vis:
+            self.set_visual(vis)
+
+        outer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        outer.set_margin_top(10); outer.set_margin_bottom(10)
+        outer.set_margin_start(10); outer.set_margin_end(10)
+        self.add(outer)
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        card.set_name('card')
+        outer.add(card)
+
+        logo = '/usr/share/gomios/logo-circle-128.png'
+        if os.path.exists(logo):
+            img = Gtk.Image.new_from_file(logo)
+            img.set_pixel_size(84)
+            card.add(img)
+
+        t = Gtk.Label(label='Активация Gomios OS')
+        t.set_name('title')
+        card.add(t)
+        s = Gtk.Label(label='Введите промокод.\nКоды вида GOMIOS-XXXXX-XXXXX.\nКод сообщества: #gomioscommunitihub (30 дней, 1 раз на устройстве)')
+        s.set_name('subtitle')
+        card.add(s)
+
+        self.entry = Gtk.Entry(); self.entry.set_name('codeentry')
+        self.entry.set_placeholder_text('GOMIOS-XXXXX-XXXXX')
+        self.entry.set_width_chars(22)
+        self.entry.connect('activate', self.on_activate)
+        card.add(self.entry)
+
+        self.btn = Gtk.Button(label='Активировать')
+        self.btn.set_name('activate')
+        self.btn.connect('clicked', self.on_activate)
+        card.add(self.btn)
+
+        self.status = Gtk.Label(label='')
+        card.add(self.status)
+
+        st = effective_state()
+        if st.get('activated'):
+            self.entry.set_sensitive(False)
+            self.btn.set_sensitive(False)
+            self.status.set_name('ok')
+            if st.get('kind') == 'community':
+                days = int((st['expires_at'] - time.time()) // 86400) + 1
+                self.status.set_text('Лицензия сообщества активна. Осталось дней: %d' % days)
+            else:
+                self.status.set_text('Система активирована.')
+        elif st.get('expired'):
+            self.entry.set_sensitive(False)
+            self.btn.set_sensitive(False)
+            self.status.set_name('bad')
+            self.status.set_text('Срок лицензии сообщества истёк на этом устройстве.')
+
+        css = Gtk.CssProvider(); css.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 800)
+
+    def on_activate(self, w):
+        code = self.entry.get_text()
+        if is_community(code):
+            if community_used_on_device():
+                self.status.set_name('bad')
+                self.status.set_text('Этот код уже использован на данном устройстве.')
+                return
+            now = time.time()
+            save_state({'activated': True, 'kind': 'community', 'code': normalize(code),
+                        'activated_at': now, 'expires_at': now + COMMUNITY_DAYS * 86400})
+            mark_device_used()
+            self.status.set_name('ok')
+            self.status.set_text('Готово! Лицензия сообщества на %d дней.' % COMMUNITY_DAYS)
+            self.entry.set_sensitive(False)
+            self.btn.set_sensitive(False)
+            return
+        if check_code(code):
+            save_state({'activated': True, 'kind': 'promo',
+                        'code': code.strip().upper()})
+            self.status.set_name('ok')
+            self.status.set_text('Активация прошла успешно. Спасибо!')
+            self.entry.set_sensitive(False)
+            self.btn.set_sensitive(False)
+        else:
+            self.status.set_name('bad')
+            self.status.set_text('Неверный код. Проверьте и попробуйте снова.')
+
+
+win = PromoWin()
+win.connect('destroy', Gtk.main_quit)
+win.show_all()
+Gtk.main()

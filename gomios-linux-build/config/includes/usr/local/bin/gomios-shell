@@ -1,0 +1,494 @@
+#!/usr/bin/python3
+# Gomios Shell: custom taskbar + start menu (no XFCE panel)
+import os, sys, subprocess, datetime
+import gi
+gi.require_version('Gtk', '3.0')
+gi.require_version('Wnck', '3.0')
+from gi.repository import Gtk, Gdk, GLib, Gio, Wnck
+
+GLib.set_prgname('gomios-shell')
+GLib.set_application_name('Gomios Shell')
+
+PANEL_H = 54
+MENU_W, MENU_H = 640, 520
+LOGO_FILE = '/usr/share/gomios/logo-circle-128.png'
+USER_CSS = os.path.expanduser('~/.config/gomios/shell.css')
+ACCENT_CSS = '/usr/local/share/gomios/accent.css'
+
+PINNED = ['thunar.desktop', 'firefox-esr.desktop', 'org.gnome.Calculator.desktop',
+          'libreoffice-writer.desktop', 'libreoffice-calc.desktop',
+          'libreoffice-impress.desktop', 'gimp.desktop', 'vlc.desktop',
+          'thunderbird.desktop', 'xfce4-terminal.desktop', 'org.gnome.Calendar.desktop',
+          'org.kde.kdenlive.desktop']
+
+CSS = b'''
+#taskbar { background: rgba(12, 15, 23, 0.62); }
+#taskbar button {
+  background: transparent; border: none; border-radius: 10px;
+  padding: 4px 6px; min-width: 40px; min-height: 40px;
+}
+#taskbar button:hover { background: rgba(130, 165, 255, 0.16); }
+#taskbar button.win { min-width: 34px; }
+#taskbar button.active { background: rgba(120, 160, 255, 0.28); }
+#startbtn { padding: 4px 8px; }
+#clockbox { background: rgba(130, 165, 255, 0.10); border-radius: 10px;
+  padding: 4px 12px; margin-right: 6px; }
+#clockbox:hover { background: rgba(130, 165, 255, 0.18); }
+#timelabel { color: #eef2ff; font-weight: bold; font-size: 14px; }
+#datelabel { color: #aab4cc; font-size: 10px; }
+#startmenu { background: transparent; }
+#menubox { background: rgba(15, 18, 27, 0.88); border-radius: 16px;
+  border: 1px solid rgba(130, 165, 255, 0.25); padding: 14px; }
+#menusearch { background: rgba(255, 255, 255, 0.08); border-radius: 10px;
+  color: #eef2ff; padding: 6px 10px; border: 1px solid rgba(130,165,255,0.2); }
+#menusearch:focus { border: 1px solid rgba(130,165,255,0.6); }
+#applist { background: transparent; }
+#applist > flowboxchild { border-radius: 12px; padding: 8px; }
+#applist > flowboxchild:hover { background: rgba(130, 165, 255, 0.14); }
+#applist > flowboxchild:selected { background: rgba(120, 160, 255, 0.3); }
+#applabel { color: #dde4f5; font-size: 11px; }
+#menusection { color: #8f9ab3; font-size: 11px; font-weight: bold; padding: 4px 6px; }
+scrolledwindow { background: transparent; }
+#menufooter { background: rgba(255, 255, 255, 0.04); border-radius: 10px; padding: 6px; }
+#menufooter button { background: transparent; border: none; border-radius: 8px;
+  color: #dde4f5; padding: 6px 12px; }
+#menufooter button:hover { background: rgba(130, 165, 255, 0.16); }
+'''
+
+def draw_logo(w, h):
+    import cairo
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, w * 4, h * 4)
+    c = cairo.Context(s)
+    sw, sh = w * 4, h * 4
+    r = sw * 0.28
+    c.move_to(r, 0)
+    c.line_to(sw - r, 0)
+    c.curve_to(sw, 0, sw, 0, sw, r)
+    c.line_to(sw, sh - r)
+    c.curve_to(sw, sh, sw, sh, sw - r, sh)
+    c.line_to(r, sh)
+    c.curve_to(0, sh, 0, sh, 0, sh - r)
+    c.line_to(0, r)
+    c.curve_to(0, 0, 0, 0, r, 0)
+    c.close_path()
+    g = cairo.LinearGradient(0, 0, sw, sh)
+    g.add_color_stop_rgb(0.0, 0.35, 0.52, 1.0)
+    g.add_color_stop_rgb(1.0, 0.55, 0.30, 0.95)
+    c.set_source(g)
+    c.fill()
+    c.set_source_rgb(1, 1, 1)
+    c.select_font_face('Inter', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    c.set_font_size(sh * 0.62)
+    ext = c.text_extents('G')
+    c.move_to((sw - ext[2]) / 2 - ext[0], (sh - ext[3]) / 2 - ext[1])
+    c.show_text('G')
+    return Gdk.pixbuf_get_from_surface(s, 0, 0, sw, sh)
+
+
+def apply_solid_fallback():
+    solid = b'''
+#taskbar { background: rgb(14, 17, 26); }
+#startmenu { background: rgb(15, 18, 27); }
+#menubox { background: rgb(15, 18, 27); }
+#menusearch { background: rgb(34, 40, 55); color: #eef2ff; }
+#menufooter { background: rgb(28, 33, 46); }
+#clockbox { background: rgb(28, 34, 50); }
+'''
+    prov = Gtk.CssProvider()
+    prov.load_from_data(solid)
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov, 801)
+
+
+class AppEntry:
+    def __init__(self, info):
+        self.info = info
+        self.name = info.get_display_name() or info.get_name()
+        self.icon = info.get_icon()
+
+    def launch(self):
+        try:
+            self.info.launch([], None)
+        except Exception:
+            try:
+                subprocess.Popen(['sh', '-c', self.info.get_commandline()],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 start_new_session=True)
+            except Exception:
+                pass
+
+
+def all_apps():
+    out = []
+    for info in Gio.AppInfo.get_all():
+        if isinstance(info, Gio.DesktopAppInfo) and info.should_show():
+            out.append(AppEntry(info))
+    out.sort(key=lambda a: a.name.lower())
+    return out
+
+
+def pinned_apps():
+    out = []
+    seen = set()
+    for pid in PINNED:
+        try:
+            info = Gio.DesktopAppInfo.new(pid)
+        except Exception:
+            info = None
+        if info and info.should_show() and pid not in seen:
+            seen.add(pid)
+            out.append(AppEntry(info))
+    return out
+
+
+class Shell:
+    def __init__(self):
+        self.menu_open = False
+        self.win_buttons = {}
+        self.screen = Wnck.Screen.get_default()
+        self.screen.force_update()
+
+        css = Gtk.CssProvider()
+        css.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 800)
+        if Gdk.Screen.get_default().get_rgba_visual() is None:
+            apply_solid_fallback()
+        self.user_css_sig = None
+        self.load_user_css()
+        GLib.timeout_add_seconds(2, self.check_user_css)
+
+        self.build_taskbar()
+        self.build_menu()
+        self.screen.connect('window-opened', self.on_win_opened)
+        self.screen.connect('window-closed', self.on_win_closed)
+        self.screen.connect('active-window-changed', self.on_active_changed)
+        for w in self.screen.get_windows():
+            self.add_win_button(w)
+        GLib.timeout_add_seconds(1, self.tick_clock)
+        self.tick_clock()
+
+    def load_user_css(self):
+        try:
+            parts = []
+            for f in (ACCENT_CSS, USER_CSS):
+                if os.path.exists(f):
+                    parts.append(open(f, 'rb').read())
+            sig = b'\n'.join(parts)
+            if sig == self.user_css_sig:
+                return
+            self.user_css_sig = sig
+            if sig:
+                prov = Gtk.CssProvider()
+                prov.load_from_data(sig)
+                Gtk.StyleContext.add_provider_for_screen(
+                    Gdk.Screen.get_default(), prov, 802)
+        except Exception:
+            pass
+
+    def check_user_css(self):
+        self.load_user_css()
+        return True
+
+    # ---------- taskbar ----------
+    def build_taskbar(self):
+        g = Gdk.Screen.get_default()
+        self.sw, self.sh = g.get_width(), g.get_height()
+        tb = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
+        tb.set_name('taskbar')
+        tb.set_decorated(False)
+        tb.set_resizable(False)
+        tb.set_skip_taskbar_hint(True)
+        tb.set_skip_pager_hint(True)
+        tb.set_keep_above(True)
+        tb.set_type_hint(Gdk.WindowTypeHint.DOCK)
+        tb.set_default_size(self.sw, PANEL_H)
+        tb.move(0, self.sh - PANEL_H)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        tb.add(box)
+        left = Gtk.Box(); left.set_hexpand(True); box.add(left)
+
+        mid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        box.add(mid)
+
+        right = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL); right.set_hexpand(True)
+        box.pack_end(right, True, True, 0)
+
+        btn = Gtk.Button(); btn.set_name('startbtn'); btn.set_relief(Gtk.ReliefStyle.NONE)
+        btn.set_always_show_image(True)
+        if os.path.exists(LOGO_FILE):
+            img = Gtk.Image.new_from_file(LOGO_FILE)
+            img.set_pixel_size(34)
+            btn.set_image(img)
+        else:
+            btn.set_image(Gtk.Image.new_from_pixbuf(draw_logo(30, 30)))
+        btn.set_tooltip_text('Start')
+        btn.connect('clicked', self.on_start_clicked)
+        mid.add(btn)
+
+        sep = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
+        sep.set_margin_top(12); sep.set_margin_bottom(12)
+        mid.add(sep)
+
+        for app in pinned_apps():
+            b = Gtk.Button(); b.set_relief(Gtk.ReliefStyle.NONE)
+            if app.icon:
+                b.set_image(Gtk.Image.new_from_gicon(app.icon, Gtk.IconSize.DND))
+            b.set_always_show_image(True)
+            b.set_tooltip_text(app.name)
+            b.connect('clicked', lambda _b, a=app: a.launch())
+            mid.add(b)
+
+        self.winbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+        mid.add(self.winbox)
+
+        self.traybox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.traybox.set_name('clockbox')
+        self.time_label = Gtk.Label(); self.time_label.set_name('timelabel')
+        self.date_label = Gtk.Label(); self.date_label.set_name('datelabel')
+        cv = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        cv.add(self.time_label); cv.add(self.date_label)
+        self.traybox.add(cv)
+        right.pack_end(self.traybox, False, False, 0)
+
+        tb.show_all()
+        self.tb = tb
+        GLib.idle_add(self.set_strut)
+
+    def set_strut(self):
+        try:
+            from Xlib import display as Xdisplay, X
+            d = Xdisplay.Display()
+            root = d.screen().root
+            xid = self.tb.get_window().get_xid()
+            data = [0, 0, 0, PANEL_H, 0, 0, 0, 0, 0, 0, self.sh - PANEL_H, self.sh - 1]
+            prop = d.intern_atom('_NET_WM_STRUT_PARTIAL')
+            root.change_property(prop, X.XA_CARDINAL, 32, data)
+            d.flush()
+        except Exception:
+            pass
+        return False
+
+    def tick_clock(self):
+        now = datetime.datetime.now()
+        self.time_label.set_text(now.strftime('%H:%M'))
+        self.date_label.set_text(now.strftime('%a %d %b'))
+        return True
+
+    # ---------- window buttons ----------
+    def add_win_button(self, win):
+        if win.get_window_type() == Wnck.WindowType.DOCK or win.is_skip_tasklist():
+            return
+        xid = win.get_xid()
+        if xid in self.win_buttons:
+            return
+        b = Gtk.Button(); b.set_relief(Gtk.ReliefStyle.NONE); b.get_style_context().add_class('win')
+        icon = win.get_mini_icon()
+        if icon:
+            b.set_image(Gtk.Image.new_from_pixbuf(icon))
+        b.set_always_show_image(True)
+        tip = win.get_name() or ''
+        b.set_tooltip_text(tip[:60])
+        b.connect('clicked', self.on_win_clicked, win)
+        b.show_all()
+        self.winbox.add(b)
+        self.win_buttons[xid] = (win, b, tip)
+        win.connect('name-changed', self.on_win_renamed)
+        self.mark_active()
+
+    def on_win_renamed(self, win):
+        xid = win.get_xid()
+        if xid in self.win_buttons:
+            win, b, _ = self.win_buttons[xid]
+            tip = win.get_name() or ''
+            b.set_tooltip_text(tip[:60])
+
+    def on_win_clicked(self, btn, win):
+        t = Gtk.get_current_event_time()
+        active = self.screen.get_active_window()
+        if active and active.get_xid() == win.get_xid():
+            win.iconify(t)
+        else:
+            win.activate(t)
+
+    def on_win_opened(self, screen, win):
+        self.add_win_button(win)
+
+    def on_win_closed(self, screen, win):
+        xid = win.get_xid()
+        item = self.win_buttons.pop(xid, None)
+        if item:
+            item[1].destroy()
+
+    def on_active_changed(self, screen, prev):
+        self.mark_active()
+
+    def mark_active(self):
+        act = self.screen.get_active_window()
+        axid = act.get_xid() if act else None
+        for xid, (win, b, _) in self.win_buttons.items():
+            ctx = b.get_style_context()
+            if xid == axid:
+                ctx.add_class('active')
+            else:
+                ctx.remove_class('active')
+
+    # ---------- start menu ----------
+    def build_menu(self):
+        m = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
+        m.set_name('startmenu')
+        m.set_decorated(False)
+        m.set_resizable(False)
+        m.set_skip_taskbar_hint(True)
+        m.set_skip_pager_hint(True)
+        m.set_keep_above(True)
+        m.set_default_size(MENU_W, MENU_H)
+        vis = Gdk.Screen.get_default().get_rgba_visual()
+        if vis:
+            m.set_visual(vis)
+
+        outer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        outer.set_margin_top(10); outer.set_margin_bottom(10)
+        outer.set_margin_start(10); outer.set_margin_end(10)
+        m.add(outer)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.set_name('menubox')
+        outer.add(box)
+
+        self.search = Gtk.SearchEntry(); self.search.set_name('menusearch')
+        self.search.set_placeholder_text('Search apps')
+        box.add(self.search)
+
+        lbl = Gtk.Label(label='ALL APPS'); lbl.set_name('menusection')
+        lbl.set_halign(Gtk.Align.START)
+        box.add(lbl)
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_vexpand(True)
+        box.add(scroll)
+
+        self.flow = Gtk.FlowBox()
+        self.flow.set_name('applist')
+        self.flow.set_min_children_per_line(4)
+        self.flow.set_max_children_per_line(5)
+        self.flow.set_homogeneous(True)
+        self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        scroll.add(self.flow)
+
+        self.apps = all_apps()
+        for app in self.apps:
+            child = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            img = Gtk.Image.new_from_gicon(app.icon, Gtk.IconSize.DIALOG)
+            img.set_pixel_size(40)
+            child.add(img)
+            name = Gtk.Label(label=app.name)
+            name.set_name('applabel')
+            name.set_line_wrap(True); name.set_justify(Gtk.Justification.CENTER)
+            name.set_max_width_chars(12)
+            child.add(name)
+            btn = Gtk.Button(); btn.set_relief(Gtk.ReliefStyle.NONE)
+            btn.add(child)
+            btn.set_tooltip_text(app.name)
+            btn.connect('clicked', self.on_app_clicked, app)
+            self.flow.add(btn)
+
+        foot = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        foot.set_name('menufooter')
+        user = Gtk.Label(label='live')
+        user.set_halign(Gtk.Align.START)
+        user.set_margin_start(8)
+        foot.add(user)
+        power = Gtk.Button(label='Power')
+        power.set_halign(Gtk.Align.END); power.set_hexpand(True)
+        power.connect('clicked', self.on_power)
+        foot.add(power)
+        box.add(foot)
+
+        self.search.connect('search-changed', self.on_search)
+        self.search.connect('activate', self.on_search_enter)
+        m.connect('key-press-event', self.on_menu_key)
+        m.connect('button-press-event', self.on_menu_click)
+        m.show_all()
+        m.hide()
+        self.menu = m
+
+    def app_children(self):
+        return list(self.flow.get_children())
+
+    def on_search(self, entry):
+        q = entry.get_text().lower().strip()
+        for ch, app in zip(self.app_children(), self.apps):
+            ch.get_child().set_visible(q in app.name.lower() if q else True)
+
+    def on_search_enter(self, entry):
+        q = entry.get_text().lower().strip()
+        for ch, app in zip(self.app_children(), self.apps):
+            if ch.get_child().get_visible() and q in app.name.lower():
+                app.launch()
+                self.close_menu()
+                return
+
+    def on_app_clicked(self, btn, app):
+        app.launch()
+        self.close_menu()
+
+    def on_menu_key(self, w, ev):
+        if ev.keyval == Gdk.KEY_Escape:
+            self.close_menu()
+            return True
+        return False
+
+    def on_menu_click(self, w, ev):
+        gx, gy = int(ev.x_root), int(ev.y_root)
+        mx, my = self.menu.get_position()
+        mw = self.menu.get_allocated_width()
+        mh = self.menu.get_allocated_height()
+        inside = mx <= gx < mx + mw and my <= gy < my + mh
+        if not inside:
+            self.close_menu()
+            return True
+        return False
+
+    def on_power(self, btn):
+        pop = Gtk.Popover(); pop.set_relative_to(btn)
+        vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        for label, cmd in (('Shut down', 'poweroff -i'), ('Restart', 'reboot -i')):
+            b = Gtk.Button(label=label); b.set_relief(Gtk.ReliefStyle.NONE)
+            b.connect('clicked', lambda _b, c=cmd: subprocess.Popen(['sh', '-c', c]))
+            vb.add(b)
+        vb.show_all()
+        pop.add(vb)
+        pop.popup()
+
+    def open_menu(self):
+        x = (self.sw - MENU_W) // 2
+        self.menu.move(x, self.sh - PANEL_H - MENU_H - 8)
+        self.search.set_text('')
+        self.on_search(self.search)
+        self.menu.show_all()
+        self.search.grab_focus()
+        Gtk.grab_add(self.menu)
+        self.menu_open = True
+
+    def close_menu(self):
+        Gtk.grab_remove(self.menu)
+        self.menu.hide()
+        self.menu_open = False
+
+    def on_start_clicked(self, btn):
+        if self.menu_open:
+            self.close_menu()
+        else:
+            self.open_menu()
+
+
+def main():
+    while True:
+        try:
+            Shell()
+            Gtk.main()
+        except Exception:
+            import time
+            time.sleep(3)
+
+main()

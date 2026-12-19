@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Gomios
+Description=Gomios OS boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/gomios
+ScriptFile=/usr/share/plymouth/themes/gomios/gomios.script

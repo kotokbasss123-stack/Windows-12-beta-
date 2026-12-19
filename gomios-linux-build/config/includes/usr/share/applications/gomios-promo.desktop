@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Gomios Activation
+Comment=Activate Gomios OS with a promo code
+Exec=gomios-promo
+Icon=/usr/share/gomios/logo-circle-128.png
+Categories=System;Utility;

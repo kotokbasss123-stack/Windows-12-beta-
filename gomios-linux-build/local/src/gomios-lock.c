@@ -86,6 +86,26 @@ int main(int argc, char **argv) {
     bgpix = XCreatePixmap(dpy, win, sw, sh, DefaultDepth(dpy, scr));
     XGCValues gv;
     GC gc = XCreateGC(dpy, bgpix, 0, &gv);
+    const char *bgpath = getenv("GOMIOS_LOCK_BG");
+    int bg_done = 0;
+    if (bgpath) {
+        size_t want = (size_t)sw * sh * 4;
+        FILE *bf = fopen(bgpath, "rb");
+        if (bf) {
+            char *buf = malloc(want);
+            if (buf && fread(buf, 1, want, bf) == want) {
+                XImage *img = XCreateImage(dpy, vis, 24, ZPixmap, 0,
+                                           buf, sw, sh, 32, sw * 4);
+                if (img) {
+                    XPutImage(dpy, bgpix, gc, img, 0, 0, 0, 0, sw, sh);
+                    XDestroyImage(img);
+                    bg_done = 1;
+                }
+            }
+            if (bf) fclose(bf);
+        }
+    }
+    if (!bg_done) {
     XColor top, bot;
     top.red = 257; top.green = 7196; top.blue = 10794;
     bot.red = 0; bot.green = 24158; bot.blue = 31611;
@@ -99,6 +119,7 @@ int main(int argc, char **argv) {
         XAllocColor(dpy, cmap, &c);
         XSetForeground(dpy, gc, c.pixel);
         XDrawLine(dpy, bgpix, gc, 0, y, sw, y);
+    }
     }
     XFreeGC(dpy, gc);
 

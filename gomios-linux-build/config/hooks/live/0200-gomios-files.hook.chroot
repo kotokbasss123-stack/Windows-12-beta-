@@ -4,74 +4,20 @@ echo "gomios x-gomios-version=1.0" > /etc/gomios-release
 sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Gomios OS 1.0"/; s/^NAME=.*/NAME="Gomios OS"/' /etc/os-release 2>/dev/null || true
 echo gomios > /etc/hostname
 mkdir -p /etc/lightdm /etc/xdg/xfce4/panel /etc/xdg/xfconf/xfce-perchannel-xml /etc/xdg/autostart /usr/share/backgrounds
+# Gomios Shell replaces xfce4-panel in the failsafe session
+for F in /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-session.xml; do
+  sed -i 's|<value type="string" value="xfce4-panel"/>|<value type="string" value="/usr/local/bin/gomios-shell"/>|' "$F" 2>/dev/null || true
+done
+mkdir -p /etc/xdg/xfconf/xfce-perchannel-xml
+cp /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-session.xml /etc/xdg/xfconf/xfce-perchannel-xml/xfce4-session.xml 2>/dev/null || true
+chmod 755 /usr/local/bin/gomios-shell 2>/dev/null || true
 cat > /etc/lightdm/lightdm-gtk-greeter.conf <<'G'
 [greeter]
-background = /usr/share/backgrounds/gomios-wallpaper.png
+background = /usr/share/backgrounds/gomios-wallpaper-01.jpg
 theme-name = Adwaita-dark
 icon-theme-name = Papirus-Dark
 font-name = Inter 11
 G
-cat > /etc/xdg/xfce4/panel/default.xml <<'PANEL'
-<?xml version="1.0" encoding="UTF-8"?>
-<channel name="xfce4-panel" version="1.0">
-  <property name="configver" type="int" value="2"/>
-  <property name="panels" type="uint" value="2">
-    <property name="panel-1" type="empty">
-      <property name="position" type="string" value="p=4;x=0;y=0"/>
-      <property name="size" type="uint" value="48"/>
-      <property name="length" type="uint" value="100"/>
-      <property name="background-style" type="uint" value="1"/>
-      <property name="background-alpha" type="uint" value="60"/>
-      <property name="plugin-ids" type="array">
-        <value type="int" value="1"/>
-        <value type="int" value="2"/>
-        <value type="int" value="3"/>
-        <value type="int" value="4"/>
-        <value type="int" value="5"/>
-        <value type="int" value="6"/>
-      </property>
-    </property>
-    <property name="panel-2" type="empty">
-      <property name="position" type="string" value="p=0;x=0;y=0"/>
-      <property name="size" type="uint" value="28"/>
-      <property name="length" type="uint" value="100"/>
-      <property name="background-style" type="uint" value="1"/>
-      <property name="background-alpha" type="uint" value="55"/>
-      <property name="plugin-ids" type="array">
-        <value type="int" value="11"/>
-        <value type="int" value="12"/>
-        <value type="int" value="13"/>
-        <value type="int" value="14"/>
-        <value type="int" value="15"/>
-      </property>
-    </property>
-  </property>
-  <property name="plugins" type="empty">
-    <property name="plugin-1" type="string" value="whiskermenu"/>
-    <property name="plugin-2" type="string" value="separator"/>
-    <property name="plugin-3" type="string" value="tasklist">
-      <property name="show-labels" type="bool" value="false"/>
-      <property name="flat-buttons" type="bool" value="true"/>
-    </property>
-    <property name="plugin-4" type="string" value="separator">
-      <property name="expand" type="bool" value="true"/>
-    </property>
-    <property name="plugin-5" type="string" value="pager"/>
-    <property name="plugin-6" type="string" value="clock"/>
-    <property name="plugin-11" type="string" value="applicationsmenu">
-      <property name="button-title" type="string" value="Gomios"/>
-      <property name="show-button-title" type="bool" value="true"/>
-    </property>
-    <property name="plugin-12" type="string" value="separator"/>
-    <property name="plugin-13" type="string" value="windowmenu"/>
-    <property name="plugin-14" type="string" value="separator">
-      <property name="expand" type="bool" value="true"/>
-    </property>
-    <property name="plugin-15" type="string" value="systray"/>
-  </property>
-</channel>
-PANEL
-cp /etc/xdg/xfce4/panel/default.xml /etc/xdg/xfconf/xfce-perchannel-xml/xfce4-panel.xml
 cat > /etc/xdg/xfconf/xfce-perchannel-xml/xsettings.xml <<'X'
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xsettings" version="1.0">
@@ -101,7 +47,7 @@ cat > /etc/xdg/xfconf/xfce-perchannel-xml/xfce4-desktop.xml <<'D'
     <property name="screen0" type="empty">
       <property name="monitor0" type="empty">
         <property name="workspace0" type="empty">
-          <property name="last-image" type="string" value="/usr/share/backgrounds/gomios-wallpaper.png"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/gomios-wallpaper-01.jpg"/>
           <property name="image-style" type="int" value="5"/>
         </property>
       </property>
@@ -130,7 +76,6 @@ rounded-corners-exclude = [
 blur-background = true;
 blur-kern = "5x5box";
 blur-background-exclude = [
-  "window_type = 'dock'"
 ];
 shadow = true;
 shadow-radius = 18;
@@ -147,8 +92,6 @@ fade-delta = 6;
 fade-in-step = 0.06;
 fade-out-step = 0.06;
 opacity-rule = [
-  "88:class_g = 'Xfce4-panel'",
-  "92:class_g = 'Whisker Menu'",
   "96:class_g = 'Xfce4-terminal'"
 ];
 wintypes {
@@ -163,21 +106,6 @@ PIC
 mkdir -p /etc/skel/.config/gtk-3.0
 cat > /etc/skel/.config/gtk-3.0/gtk.css <<'CSS'
 /* Gomios glass UI */
-.xfce4-panel {
-  background: rgba(16, 19, 28, 0.72);
-  border: none;
-}
-.xfce4-panel button {
-  border-radius: 8px;
-  background: transparent;
-}
-.xfce4-panel button:hover {
-  background: rgba(120, 160, 255, 0.18);
-}
-.whiskermenu-window,
-whiskermenu-window {
-  border-radius: 14px;
-}
 menu,
 .menu,
 .popup {
@@ -198,7 +126,7 @@ cat > /usr/bin/gomios-desktop-setup <<'HK'
 #!/bin/sh
 sleep 8
 xfconf-query -c xfce4-keyboard-shortcuts -n -p "/commands/default/<Super>l" -t string -s "gomios-lock" 2>/dev/null
-WP=/usr/share/backgrounds/gomios-wallpaper.png
+WP=/usr/share/backgrounds/gomios-wallpaper-01.jpg
 MON=$(grep -l connected /sys/class/drm/*/status 2>/dev/null | head -1 | sed 's|.*/card[0-9]*-||; s|/status||')
 for M in "$MON" monitor0; do
   [ -n "$M" ] || continue

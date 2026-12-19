@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Gomios Settings
+Comment=Gomios OS settings
+Exec=gomios-settings
+Icon=/usr/share/gomios/logo-circle-128.png
+Categories=Settings;System;
