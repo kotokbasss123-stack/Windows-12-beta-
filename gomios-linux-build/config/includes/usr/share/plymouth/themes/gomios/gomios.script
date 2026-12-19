@@ -1,0 +1,15 @@
+logo_image = Image("logo-circle-512.png");
+logo = Sprite(logo_image);
+
+fun refresh() {
+  w = Window.GetWidth();
+  h = Window.GetHeight();
+  iw = logo_image.GetWidth();
+  ih = logo_image.GetHeight();
+  logo.SetPosition(w/2 - iw/2, h/2 - ih/2 - 20, 10000);
+  t = Plymouth.GetDeltaTime();
+  a = 0.72 + 0.28 * Math.Sin(t * 2.6);
+  logo.SetAlpha(a);
+}
+
+Plymouth.SetRefreshFunction(refresh);

@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+# LightDM greeter: circle logo
+sed -i '/\[greeter\]/a logo = /usr/share/gomios/logo-circle-128.png' /etc/lightdm/lightdm-gtk-greeter.conf 2>/dev/null || true
+# Plymouth: use Gomios theme and rebuild initramfs
+plymouth-set-default-theme -R gomios
